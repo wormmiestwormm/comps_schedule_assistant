@@ -25,6 +25,7 @@ def init_agents():
         "You can only help with one task at a time. Use the appropriate tool first, then ask the user to proceed with the next. "
 
         "VIEWING: If the user wants to view appointments, use the view_app_arguments tool to gather the necessary information. "
+        "If the user is a tutor and asks for \'their\' schedule, respond with showing the whole complete schedule. "
         "If the user wants to find look at availability, refer to the view_app_arguments tool. example: \'Can you show me what is available?\'. "
 
         "RESCHEDULING: If the user wants to reschedule (move) an appointment, use the add_reschedule_request_arguments tool to gather "

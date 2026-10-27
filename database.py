@@ -168,16 +168,12 @@ class Database:
     #----------------------View schedule methods----------------------
     def _convert_app_list_times(self, app_list):
         for app in app_list:
-            if app[0] in ("app_id", "temp_id"):
-                continue
-            start_index, end_index = 3, 4
-            app[start_index], app[start_index] = self.convert_24_to_12h(app[start_index], app[start_index])
+            print(app)
+            start_index, end_index = 2, 3
+            app[start_index], app[end_index] = self.convert_24_to_12h(app[start_index], app[end_index])
+            print(f"{app[start_index]}, {app[end_index]}")
         return app_list
     
-    def _convert_tuple_list_times(self, available_slots):
-            for start, end in available_slots:
-                start, end = self.convert_24_to_12h(start, end)
-            return available_slots
 
     @staticmethod
     def _is_active_temp(app):
@@ -207,21 +203,29 @@ class Database:
     def return_complete_app_list(self):
         return_list = []
         og_app_ids = []
+        print("we do infact get to this point")
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
+            print("reading file")
             for app in reader:
+                print(app)
                 if app[3] == "canceled" and str(app[7]) == "0":
+                    print(f"canceled appointment found: {app[1]}")
                     og_app_ids.append(app[1])
                 elif self._is_active_temp(app):
                     return_list.append([self._get_student_name(app[2]), app[3], app[4], app[5]])
                     og_app_ids.append(app[1])
         with open(self._path(SCHEDULE_CSV), mode='r', encoding='utf-8') as file:
+            print("looking at schedule now")
             reader = csv.reader(file)
             for app in reader:
+                print(app)
+                if not app or app[0] == "app_id":
+                    continue
                 if app[0] not in og_app_ids:
                     return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
-                    
-        return self._convert_app_list_times(return_list)
+        converted_list = self._convert_app_list_times(return_list)
+        return converted_list
 
 
     def return_day_list(self):
@@ -244,7 +248,8 @@ class Database:
                 # schedule rows are [app_id, student_id, day, start, end]
                 if len(app) > 2 and app[2].lower() == curr_day and app[0] not in og_app_ids:
                     return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
-        return self._convert_app_list_times(return_list)
+        converted_list = self._convert_app_list_times(return_list)
+        return converted_list
 
 
     #returns app or temp app for user
@@ -264,7 +269,8 @@ class Database:
             for app in reader:
                 if app[1] == person[0] and app[0] not in og_app_ids:
                     return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
-        return self._convert_app_list_times(return_list)
+        converted_list = self._convert_app_list_times(return_list)
+        return converted_list
     
     
     #returns app or temp app for user
@@ -274,17 +280,26 @@ class Database:
             reader = csv.reader(file)
             for app in reader:
                 if app[1] == self.student[0]:
-                    return_list.append(app)
-        return self._convert_app_list_times(return_list)
+                    return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
+        converted_list = self._convert_app_list_times(return_list)
+        return converted_list
     
     
     def _get_student_name(self, student_id):
         df = pd.read_csv(self._path(PEOPLE_CSV), dtype=str)
-        student = df[df["student_id"] != str(student_id)]
-        return student[PEOPLE_NAME]
+        student = df[df["id"] == str(student_id)]
+        if student.empty:
+            raise LookupError(f"student id {student_id!r} not found in {PEOPLE_CSV}")
+        return student["name"].iloc[0]
     
     
     #unfinished availability specific methods, not used anywhere, no plans for implementation currently.
+    def _convert_tuple_list_times(self, available_slots):
+        for start, end in available_slots:
+            start, end = self.convert_24_to_12h(start, end)
+        return available_slots
+            
+    
     def find_availability(self, day=None):
         if day:
             available_slots = self.availability_for_day(day)
