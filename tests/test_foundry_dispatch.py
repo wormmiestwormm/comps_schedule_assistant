@@ -27,7 +27,6 @@ DISPATCH = {
 SCHEMA_MISMATCH = {
     "add_student_arguments": "tool arg 'phone_number' vs method param 'phone_num'",
     "add_appointment_arguments": "tool arg 'app_day' vs method param 'day'",
-    "add_reschedule_request_arguments": "tool arg names differ from process_reschedule params",
 }
 
 
@@ -206,8 +205,7 @@ class TestInitAgents:
 
     @pytest.mark.parametrize("tool_name", [
         "view_app_arguments", "add_student_arguments", "add_appointment_arguments",
-        pytest.param("add_reschedule_request_arguments", marks=bug(
-            "instructions never mention the reschedule tool, so the model has no guidance")),
+        "add_reschedule_request_arguments",
         pytest.param("approve_request_arguments", marks=bug(
             "instructions never mention the approve tool, so the model has no guidance")),
     ])

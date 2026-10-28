@@ -30,8 +30,19 @@ class TestFindStudent:
         assert tutor_db.find_student("Bo") is True
         assert tutor_db.student[1] == "Bob"
 
+    def test_exact_name_wins_over_an_earlier_partial_match(self, tutor_db):
+        with open("mock_people_database.csv", "a", newline="", encoding="utf-8") as file:
+            csv.writer(file).writerow(["10", "Carol Bob", "1112223333", "student", ""])
+            csv.writer(file).writerow(["11", "Carol Choi", "1112224444", "student", ""])
+
+        assert tutor_db.find_student("Carol Choi") is True
+        assert tutor_db.student[1] == "Carol Choi"
+
     def test_unknown_name_returns_false(self, tutor_db):
         assert tutor_db.find_student("Zed") is False
+
+    def test_blank_name_returns_false(self, tutor_db):
+        assert tutor_db.find_student("   ") is False
 
     def test_phone_number_fragment_is_not_a_name_match(self, tutor_db):
         assert tutor_db.find_student("1310") is False

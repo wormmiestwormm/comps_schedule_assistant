@@ -1,9 +1,13 @@
 """Tool: add_reschedule_request_arguments -> Database.process_reschedule,
 _find_og_app, check_conflicts (see test_database_core) and append_new_temp_app."""
+import csv
+import json
+
 import pytest
 
 from database import Database
-from helpers import assert_params_match_method, assert_strict_schema, bug
+from foundry_module import FoundryModel
+from helpers import assert_params_match_method, assert_strict_schema
 from conftest import read_rows
 
 BOB = "13107810954"  # student, standard appointment: wednesday 13:00-14:00 (app 3)
@@ -21,11 +25,8 @@ class TestRescheduleSchema:
 
     def test_properties(self, tools_by_name):
         props = tools_by_name["add_reschedule_request_arguments"].parameters["properties"]
-        assert set(props) == {"original_appointment_day", "new_appointment_day",
-                              "start_time", "end_time"}
+        assert set(props) == {"student_name", "o_app_day", "new_day", "new_start", "new_end"}
 
-    @bug("tool sends original_appointment_day/new_appointment_day/start_time/end_time but "
-         "process_reschedule expects o_app_day/new_day/new_start/new_end")
     def test_arguments_bind_to_process_reschedule(self, tools_by_name):
         assert_params_match_method(tools_by_name["add_reschedule_request_arguments"],
                                    Database.process_reschedule)
@@ -60,8 +61,6 @@ class TestProcessReschedule:
         assert msg == "conflict with temporary appointment 0"
         assert read_rows("mock_temp_apps.csv") == before
 
-    @bug("append_new_temp_app calls convert_24_to_12h(new_start) with ONE argument but it "
-         "needs two -> TypeError (after the row has already been written)")
     def test_success_writes_pending_request_and_confirms(self, bob_db):
         msg = bob_db.process_reschedule("wednesday", "thursday", "10:00", "11:00")
         assert msg == "Appointment for 3 changed to thursday, 10:00 AM-11:00 AM."
@@ -72,13 +71,64 @@ class TestProcessReschedule:
         ids = [r[0] for r in rows[1:]]
         assert len(ids) == len(set(ids)), "temp ids must be unique"
 
-    @bug("same one-argument convert_24_to_12h TypeError as above")
     def test_may_overlap_its_own_original_slot(self, bob_db):
         msg = bob_db.process_reschedule("wednesday", "wednesday", "13:30", "14:30")
         assert "changed to wednesday" in msg
 
-    @bug("same one-argument convert_24_to_12h TypeError as above")
     def test_rescheduled_request_does_not_modify_standard_schedule(self, bob_db):
         before = read_rows("mock_schedule.csv")
         bob_db.process_reschedule("wednesday", "thursday", "10:00", "11:00")
         assert read_rows("mock_schedule.csv") == before
+
+    def test_tutor_reschedules_the_named_student_appointment(self, tutor_db):
+        with open("mock_people_database.csv", "a", newline="", encoding="utf-8") as file:
+            csv.writer(file).writerow(["10", "Carol Choi", "1112223333", "student", ""])
+        with open("mock_schedule.csv", "a", newline="", encoding="utf-8") as file:
+            csv.writer(file).writerow(["9", "10", "wednesday", "15:00", "16:00"])
+
+        message = tutor_db.process_reschedule(
+            "wednesday", "thursday", "13:00", "14:00", student_name="Carol Choi")
+
+        assert "changed to thursday" in message
+        assert read_rows("mock_temp_apps.csv")[-1][1:] == [
+            "9", "10", "thursday", "13:00", "14:00", "0", "0"]
+
+    def test_student_cannot_reschedule_someone_elses_appointment(self, bob_db):
+        with open("mock_people_database.csv", "a", newline="", encoding="utf-8") as file:
+            csv.writer(file).writerow(["10", "Carol Choi", "1112223333", "student", ""])
+        with open("mock_schedule.csv", "a", newline="", encoding="utf-8") as file:
+            csv.writer(file).writerow(["9", "10", "wednesday", "15:00", "16:00"])
+        before = read_rows("mock_temp_apps.csv")
+
+        message, error = FoundryModel.dispatch(
+            "add_reschedule_request_arguments",
+            json.dumps({
+                "student_name": "Carol Choi",
+                "o_app_day": "wednesday",
+                "new_day": "thursday",
+                "new_start": "13:00",
+                "new_end": "14:00",
+            }),
+            bob_db,
+        )
+
+        assert error == "forbidden"
+        assert "Permission denied" in message
+        assert read_rows("mock_temp_apps.csv") == before
+
+    def test_student_name_is_inferred_from_sender(self, bob_db):
+        message, error = FoundryModel.dispatch(
+            "add_reschedule_request_arguments",
+            json.dumps({
+                "student_name": None,
+                "o_app_day": "wednesday",
+                "new_day": "thursday",
+                "new_start": "10:00",
+                "new_end": "11:00",
+            }),
+            bob_db,
+        )
+
+        assert error is None
+        assert "changed to thursday" in message
+        assert read_rows("mock_temp_apps.csv")[-1][2] == "3"
