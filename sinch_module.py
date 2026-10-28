@@ -85,7 +85,7 @@ app.add_url_rule("/webhook", "webhook", module.webhook, methods=["POST"])
 if __name__ == "__main__":
     module = SinchModule()
     app.run(host="0.0.0.0", port=5000)
-    #module.main("Hello!", "13107810856")
+    #module.main("Hello!", "12039799376")
     #print("hello!")
     
     #reschedule 1 14:00 15:00

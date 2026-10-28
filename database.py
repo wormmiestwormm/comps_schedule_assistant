@@ -82,15 +82,31 @@ class Database:
     #find student in database by name (for when a tutor needs to reference a specific student).
     def find_student(self, name):
         print(f"finding {name} in {PEOPLE_CSV}")
+        normalized_name = " ".join(name.casefold().split())
+        partial_matches = []
+        self.student = None
+        if not normalized_name:
+            print("student name is empty")
+            return False
         with open(self._path(PEOPLE_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
 
-            #find student in database
+            # Prefer a complete name so a first-name match cannot select a different student.
             for s in reader:
-                if len(s) > PEOPLE_NAME and name.lower() in s[PEOPLE_NAME].lower():
+                if (len(s) <= PEOPLE_ROLE
+                        or s[PEOPLE_ROLE].strip().lower() != "student"):
+                    continue
+                candidate_name = " ".join(s[PEOPLE_NAME].casefold().split())
+                if candidate_name == normalized_name:
                     print(f"student found: {s}")
                     self.student = s
                     return True
+                if normalized_name in candidate_name:
+                    partial_matches.append(s)
+        if partial_matches:
+            self.student = partial_matches[0]
+            print(f"student found: {self.student}")
+            return True
         print(f"student {name} not found")
         return False
 
@@ -352,16 +368,31 @@ class Database:
 
     #--------------------------Reschedule Process-----------------------------
     #check for conflicts with standard schedule AND any existing temp appointments
-    def process_reschedule(self, o_app_day, new_day, new_start, new_end):
-        if not self._find_og_app(o_app_day):
-            return f"The user's appointment on {o_app_day} was not found. Please clarify with the user."
+    def process_reschedule(self, o_app_day, new_day, new_start, new_end, student_name=None):
+        if student_name is None:
+            if self.is_tutor():
+                return "Please provide the student's name for the appointment to reschedule."
+            if self.user is None:
+                return "Unable to identify the student. Please try again."
+            student_name = self.user[PEOPLE_NAME]
+        if not self.find_student(student_name):
+            return f"student '{student_name}' not found in database."
+        if self._acting_on_other_student():
+            return "Permission denied: students can only reschedule their own appointments."
+        if not self._find_og_app(o_app_day, self.student[PEOPLE_ID]):
+            return f"{self.student[PEOPLE_NAME]}'s appointment on {o_app_day} was not found. Please clarify with the user."
 
         conflict_check_result = self.check_conflicts(new_day, new_start, new_end)
         if conflict_check_result:
             return conflict_check_result
         return_message = self.append_new_temp_app(new_day, new_start, new_end)
         start, end = self.convert_24_to_12h(self.temp_app[4], self.temp_app[5])
-        self._queue(self.get_tutor(), f"{self.user[PEOPLE_NAME]} asked to move their {o_app_day} appointment to {new_day} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
+        if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
+            request = f"{self.user[PEOPLE_NAME]} asked to move their {o_app_day} appointment"
+        else:
+            request = (f"{self.user[PEOPLE_NAME]} asked to move "
+                       f"{self.student[PEOPLE_NAME]}'s {o_app_day} appointment")
+        self._queue(self.get_tutor(), f"{request} to {new_day} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
         return return_message
 
 
@@ -390,7 +421,7 @@ class Database:
         df = pd.read_csv(self._path(TEMP_APPS_CSV))
         id = self._next_id(df)
         ap_start, ap_end = self.convert_24_to_12h(new_start, new_end)  # raises on bad times, before anything is written
-        new_temp_app = [id, self.og_app[0], self.user[0], new_day, new_start, new_end, 0, 0]
+        new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, 0, 0]
         print(f"new_temp_app: {new_temp_app}")
         with open(self._path(TEMP_APPS_CSV), mode='a', encoding='utf-8', newline='') as file:
             writer = csv.writer(file)

@@ -22,11 +22,11 @@ TUTOR_ONLY_TOOLS = {
 }
 
 # Tools that take a `student_name`, which students may only point at THEMSELVES.
-# Tutors may name any student. (Reschedule requests need no check: that method only ever
-# acts on the sender's own appointments.)
+# Tutors may name any student.
 STUDENT_SELF_ONLY_TOOLS = {
     "cancel_appointment_arguments",
     "cancel_reschedule_arguments",
+    "add_reschedule_request_arguments",
 }
 
 # Maps the agent's tool names to Database method names.
@@ -112,9 +112,16 @@ class FoundryModel():
         except json.JSONDecodeError as e:
             return f"Tool arguments were not valid JSON: {e}", "invalid_json"
 
-        # Students may only cancel their own appointments / requests. Resolve the name exactly the
-        # way the Database method will (find_student), so the check and the action always agree.
+        # Students may only act on their own appointments / requests. For reschedules, their
+        # identity comes from the authenticated sender rather than a name supplied in the message.
         if tool_name in STUDENT_SELF_ONLY_TOOLS and not database.is_tutor():
+            if tool_name == "add_reschedule_request_arguments":
+                if not isinstance(args, dict):
+                    return "Tool arguments must be a JSON object.", "schema_invalid"
+                if not args.get("student_name"):
+                    if database.user is None or len(database.user) <= 1:
+                        return "Unable to identify the student from the sender.", "forbidden"
+                    args["student_name"] = database.user[1]
             name = args.get("student_name") if isinstance(args, dict) else None
             if not name or not database.find_student(name) or database.student[0] != database.user[0]:
                 return ("Permission denied: students can only do this for their own appointments. "

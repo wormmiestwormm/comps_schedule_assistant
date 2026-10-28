@@ -29,8 +29,9 @@ def init_agents():
         "If the user wants to find look at availability, refer to the view_app_arguments tool. example: \'Can you show me what is available?\'. "
 
         "RESCHEDULING: If the user wants to reschedule (move) an appointment, use the add_reschedule_request_arguments tool to gather "
-        "the original appointment day, the new day, and the new start and end times. This only submits a request that the tutor must "
-        "approve; it does not change the schedule immediately, so tell the user the request is pending the tutor's approval. "
+        "the original appointment day, new day, and new start and end times. Students do not need to provide their own name; their identity is taken "
+        "from the sender information. If the user is a tutor, get the full name of the student whose appointment is being moved; ask if it is unclear. "
+        "This only submits a request that the tutor must approve; it does not change the schedule immediately, so tell the user the request is pending the tutor's approval. "
         "Student users can only request to reschedule their own appointments, meaning the appointments registered under their own phone number. "
         "If a student asks to reschedule an appointment for anyone else, politely decline and explain that they can only request changes "
         "to their own appointments. Examples of reschedule requests: \'Can you push monday\'s lesson to friday 2 to 3pm?\', \'Please move Tuesday\'s lesson to Thursday 4-5pm\'"
@@ -64,7 +65,7 @@ def init_agents():
     agent = project.agents.create_version(
         agent_name="message-reader",
         definition=PromptAgentDefinition(
-            model="gpt-4o-mini",
+            model="gpt-4.1-mini",
             instructions=agent_instructions,
             tools=tools,
         ),

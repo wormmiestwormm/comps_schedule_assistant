@@ -83,6 +83,10 @@ def build_tools():
         parameters={
             "type": "object",
             "properties": {
+                "student_name": {
+                    "type": ["string", "null"],
+                    "description": "For a tutor, the full name of the student whose appointment is being rescheduled. Students can leave this null; their name is identified automatically."
+                },
                 "o_app_day": {
                     "type": "string",
                     "description": "the day the original appointment was scheduled for. Must be lowercase."
@@ -100,10 +104,10 @@ def build_tools():
                     "description": "the ending time of the new appointment. If not mentioned, reconfirm with the user what end time they would want. Structured \'HH:MM\'. Example: \'10:00\', \'15:00\'"
                 }
             },
-            "required": ["o_app_day", "new_day", "new_start", "new_end"],
+            "required": ["student_name", "o_app_day", "new_day", "new_start", "new_end"],
             "additionalProperties": False
         },
-        description="Gather necessary information to add a temporary rescheduled appointment to the database. gathers the original appointment day, the new rescheduled day, the new start-time, and new end-time.",
+        description="Gather the student's name, original appointment day, new day, and new start and end times to submit a temporary reschedule request.",
         strict=True
     )
     approve_request_arguments = FunctionTool(
