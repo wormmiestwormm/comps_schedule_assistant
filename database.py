@@ -576,7 +576,7 @@ class Database:
         # find_user / find_student read. Unknown columns are left empty.
         new_student = [""] * PEOPLE_NUM_COLS
         new_student[PEOPLE_ID] = id
-        new_student[PEOPLE_PHONE] = phone_num
+        new_student[PEOPLE_PHONE] = f"1{phone_num}"
         new_student[PEOPLE_NAME] = name
         new_student[PEOPLE_ROLE] = "student"
         with open(self._path(PEOPLE_CSV), mode='a', encoding='utf-8', newline='') as file:

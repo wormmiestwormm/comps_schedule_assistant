@@ -41,7 +41,7 @@ def build_tools():
                 },
                 "phone_num": {
                     "type": "string",
-                    "description": "The phone number of the student. Formatted as a string of 11 digits, and will always be 1. ex: \"13102149876\"."
+                    "description": "The phone number of the student. Formatted as a string of 10 digits. ex: \"13102149876\"."
                 }
             },
             "required": ["name", "phone_num"],
