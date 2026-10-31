@@ -172,6 +172,13 @@ class FoundryModel():
                 record["output_tokens"] += getattr(usage, "output_tokens", 0) or 0
             return resp, calls
 
+        #Housekeeping: mark temp rows whose time has passed as completed. Reads already ignore expired
+        #rows, so a failure here must never block the user's message.
+        try:
+            database.sweep_expired()
+        except Exception as e:
+            print(f"expiry sweep failed (ignored): {e}")
+
         reply = None
         try:
             # Tell the agent who is texting (name + role from the database). Any look-alike

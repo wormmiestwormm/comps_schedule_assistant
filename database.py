@@ -1,11 +1,33 @@
 import csv
+import functools
 import os
+import threading
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 PEOPLE_CSV = "mock_people_database.csv"
 SCHEDULE_CSV = "mock_schedule.csv"
 TEMP_APPS_CSV = "mock_temp_apps.csv"
+
+#Default timezone is LA
+DEFAULT_TIMEZONE = "America/Los_Angeles"
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+#mock_temp_apps.csv columns: temp_id, app_id, student_id, new_day, new_start, new_end, approval, completed, expires_at
+#A cancellation is a temp row whose new_day is CANCEL_MARKER. "cancel" is the older spelling, still recognised.
+CANCEL_MARKER = "canceled"
+CANCEL_MARKERS = {"cancel", "canceled"}
+
+#The CSV files are shared by every webhook thread. This lock makes each read-modify-write atomic and
+#keeps readers from seeing a half-written file. (Single process only; it can't protect several workers.)
+_CSV_LOCK = threading.RLock()
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _CSV_LOCK:
+            return fn(*args, **kwargs)
+    return wrapper
 
 #Column positions in mock_people_database.csv.
 #Inferred from find_user / get_convo_id / set_convo_id. If your CSV header
@@ -19,7 +41,7 @@ PEOPLE_NUM_COLS = 5
 
 
 class Database:
-    def __init__(self, data_dir="."):
+    def __init__(self, data_dir=".", clock=None):
         # data_dir lets tests point at a temp copy of the CSVs instead of
         # relying on the process working directory.
         self.data_dir = data_dir
@@ -29,9 +51,108 @@ class Database:
         self.temp_app = None
         self.student = None
         self.notifications = [] #meant for sending text notifications to multiple people
+        self._clock = clock     # callable returning the current local datetime; tests inject a fixed one
 
     def _path(self, filename):
         return os.path.join(self.data_dir, filename)
+
+    #------------------------Time, dates and expiry--------------------------------
+    def now(self):
+        """Current local time as a naive datetime, in the tutor's timezone."""
+        if self._clock is not None:
+            return self._clock()
+        try:
+            return datetime.now(ZoneInfo(os.environ.get("APP_TIMEZONE", DEFAULT_TIMEZONE))).replace(tzinfo=None)
+        except ZoneInfoNotFoundError:
+            return datetime.now()
+
+    @staticmethod
+    def _parse_time(t):
+        return datetime.strptime(t, "%H:%M").time()      # ValueError on anything but HH:MM
+
+    @staticmethod
+    def _weekday_index(day):
+        return WEEKDAYS.index(str(day).strip().lower())  # ValueError on anything but a weekday name
+
+    @staticmethod
+    def _label(day, d):
+        """'monday Nov 2': a weekday name together with the concrete date it refers to."""
+        return f"{day} {d:%b} {d.day}"
+
+    def _next_occurrence_date(self, day, end):
+        """Date of the next occurrence of a weekly slot (day, ending at `end`) that hasn't finished yet."""
+        now, target, end_t = self.now(), self._weekday_index(day), self._parse_time(end)
+        for offset in range(8):
+            d = (now + timedelta(days=offset)).date()
+            if d.weekday() == target and datetime.combine(d, end_t) > now:
+                return d
+
+    def _resolve_reschedule(self, new_day, new_end):
+        """
+        Turn weekday names into real dates for the appointment in self.og_app.
+          - the original occurrence is its next upcoming one;
+          - the new slot is on `new_day` of the SAME Mon-Sun week (moved a week later if it already passed);
+          - the request expires when BOTH slots are over, so the original stays hidden until it would have ended.
+        Returns (original_date, new_date, expires_at_iso).
+        """
+        orig_date = self._next_occurrence_date(self.og_app[2], self.og_app[4])
+        week_start = orig_date - timedelta(days=orig_date.weekday())
+        new_date = week_start + timedelta(days=self._weekday_index(new_day))
+        new_end_t = self._parse_time(new_end)
+        if datetime.combine(new_date, new_end_t) <= self.now():
+            new_date += timedelta(days=7)
+        expires = max(datetime.combine(orig_date, self._parse_time(self.og_app[4])),
+                      datetime.combine(new_date, new_end_t))
+        return orig_date, new_date, expires.isoformat(timespec="minutes")
+
+    def _is_live(self, app):
+        """A temp row is live until it is marked completed or its expires_at passes.
+        Rows with no expires_at (older data) never expire."""
+        if len(app) > 7 and str(app[7]) == "1":
+            return False
+        expires = app[8].strip() if len(app) > 8 else ""
+        if not expires:
+            return True
+        try:
+            return datetime.fromisoformat(expires) > self.now()
+        except ValueError:
+            return True   #not a date (e.g. the header row): don't hide it
+
+    @staticmethod
+    def _is_cancel_row(app):
+        return len(app) > 3 and app[3].strip().lower() in CANCEL_MARKERS
+
+    @_locked
+    def _ensure_temp_schema(self):
+        """Add the expires_at column to an older mock_temp_apps.csv (existing rows get an empty value)."""
+        path = self._path(TEMP_APPS_CSV)
+        with open(path, mode='r', encoding='utf-8', newline='') as file:
+            rows = list(csv.reader(file))
+        if not rows or "expires_at" in [c.strip() for c in rows[0]]:
+            return
+        rows[0].append("expires_at")
+        for r in rows[1:]:
+            if r:
+                r.extend([""] * (len(rows[0]) - len(r)))
+        with open(path, mode='w', encoding='utf-8', newline='') as file:
+            csv.writer(file).writerows(rows)
+
+    @_locked
+    def sweep_expired(self):
+        """Mark temp rows whose time has passed as completed=1. This is bookkeeping/history only: every read
+        already ignores expired rows via _is_live, so nothing depends on this having run. Returns rows marked."""
+        self._ensure_temp_schema()
+        path = self._path(TEMP_APPS_CSV)
+        df = pd.read_csv(path, dtype=str, keep_default_na=False)
+        if df.empty:
+            return 0
+        expired = df.apply(lambda r: r["completed"] != "1" and not self._is_live(
+            [r["temp_id"], r["app_id"], r["student_id"], r["new_day"], r["new_start"], r["new_end"],
+             r["approval"], r["completed"], r["expires_at"]]), axis=1)
+        if expired.any():
+            df.loc[expired, "completed"] = "1"
+            df.to_csv(path, index=False)
+        return int(expired.sum())
 
     #------------------------Who is the sender-------------------------------------
     def is_tutor(self):
@@ -55,6 +176,7 @@ class Database:
 
     #------------------------Getters and Setters-----------------------------------
     #find and set current user from database
+    @_locked
     def find_user(self, phone_num):
         print("attempting to find user")
         print(phone_num)
@@ -80,6 +202,7 @@ class Database:
         return None
 
     #find student in database by name (for when a tutor needs to reference a specific student).
+    @_locked
     def find_student(self, name):
         print(f"finding {name} in {PEOPLE_CSV}")
         normalized_name = " ".join(name.casefold().split())
@@ -159,12 +282,13 @@ class Database:
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
             for app in reader:
-                if len(app) > 2 and app[2] == self.student[0]:
+                if len(app) > 2 and app[2] == self.student[0] and self._is_live(app):
                     found.append(app)
         # first row may be the header, which never matches a student id
         return found
 
     #Set conversation id if none exists already
+    @_locked
     def set_convo_id(self, convo_id, person_id=None):
         # dtype=str: an empty convo_id column would otherwise load as float64
         # and reject a string value on current pandas versions.
@@ -191,11 +315,15 @@ class Database:
         return app_list
     
 
-    @staticmethod
-    def _is_active_temp(app):
-        # csv.reader yields strings, so compare against "1" / "0", not ints.
-        return len(app) > 7 and str(app[6]) == "1" and str(app[7]) == "0" and app[1] != "canceled"
+    def _is_active_temp(self, app):
+        """An approved, unexpired reschedule (cancellation rows are handled by _is_active_cancel)."""
+        return len(app) > 7 and str(app[6]) == "1" and not self._is_cancel_row(app) and self._is_live(app)
 
+    def _is_active_cancel(self, app):
+        """An unexpired cancellation of one occurrence of a standing appointment."""
+        return len(app) > 7 and str(app[6]) == "1" and self._is_cancel_row(app) and self._is_live(app)
+
+    @_locked
     def process_view(self, specificity=1, student_name=None):
         print("process_view accessed")
         if specificity == 0:
@@ -225,7 +353,7 @@ class Database:
             print("reading file")
             for app in reader:
                 print(app)
-                if app[3] == "canceled" and str(app[7]) == "0":
+                if self._is_active_cancel(app):
                     print(f"canceled appointment found: {app[1]}")
                     og_app_ids.append(app[1])
                 elif self._is_active_temp(app):
@@ -247,13 +375,13 @@ class Database:
     def return_day_list(self):
         # Days are assumed to be stored as full names ("Tuesday"), matching
         # what the reschedule tool passes in. Compared case-insensitively.
-        curr_day = datetime.now().strftime("%A").lower()
+        curr_day = self.now().strftime("%A").lower()
         return_list = []
         og_app_ids = []
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
             for app in reader:
-                if app[3] == "canceled" and str(app[7]) == "0":
+                if self._is_active_cancel(app):
                     og_app_ids.append(app[1])
                 elif self._is_active_temp(app) and app[3].lower() == curr_day:
                     return_list.append([self._get_student_name(app[2]), app[3], app[4], app[5]])
@@ -275,7 +403,7 @@ class Database:
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
             for app in reader:
-                if app[3] == "canceled" and str(app[7]) == "0":
+                if self._is_active_cancel(app):
                     og_app_ids.append(app[1])
                 elif len(app) > 2 and app[2] == person[0] and self._is_active_temp(app):
                     return_list.append([self._get_student_name(app[2]), app[3], app[4], app[5]])
@@ -328,7 +456,7 @@ class Database:
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
             for app in reader:
-                if app[3] == "canceled" and str(app[7]) == "0":
+                if self._is_active_cancel(app):
                     og_app_ids.append(app[1])
                 elif self._is_active_temp(app) and app[3].lower() == day:
                     occupied_times.append((app[4], app[5]))
@@ -368,6 +496,7 @@ class Database:
 
     #--------------------------Reschedule Process-----------------------------
     #check for conflicts with standard schedule AND any existing temp appointments
+    @_locked
     def process_reschedule(self, o_app_day, new_day, new_start, new_end, student_name=None):
         if student_name is None:
             if self.is_tutor():
@@ -382,17 +511,26 @@ class Database:
         if not self._find_og_app(o_app_day, self.student[PEOPLE_ID]):
             return f"{self.student[PEOPLE_NAME]}'s appointment on {o_app_day} was not found. Please clarify with the user."
 
+        try:
+            if self._parse_time(new_end) <= self._parse_time(new_start):
+                return "The new end time must be after the start time. Please clarify with the user."
+            orig_date, new_date, expires_at = self._resolve_reschedule(new_day, new_end)
+        except ValueError:
+            return ("Could not understand that day or time. Days must be weekday names and times must be "
+                    "HH:MM. Please clarify with the user.")
+
         conflict_check_result = self.check_conflicts(new_day, new_start, new_end)
         if conflict_check_result:
             return conflict_check_result
-        return_message = self.append_new_temp_app(new_day, new_start, new_end)
+        return_message = self.append_new_temp_app(new_day, new_start, new_end, expires_at, new_date)
         start, end = self.convert_24_to_12h(self.temp_app[4], self.temp_app[5])
+        old_label, new_label = self._label(o_app_day, orig_date), self._label(new_day, new_date)
         if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
-            request = f"{self.user[PEOPLE_NAME]} asked to move their {o_app_day} appointment"
+            request = f"{self.user[PEOPLE_NAME]} asked to move their {old_label} appointment"
         else:
             request = (f"{self.user[PEOPLE_NAME]} asked to move "
-                       f"{self.student[PEOPLE_NAME]}'s {o_app_day} appointment")
-        self._queue(self.get_tutor(), f"{request} to {new_day} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
+                       f"{self.student[PEOPLE_NAME]}'s {old_label} appointment")
+        self._queue(self.get_tutor(), f"{request} to {new_label} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
         return return_message
 
 
@@ -409,7 +547,7 @@ class Database:
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
             for app in reader:
-                if app[1] == og_app_id:
+                if app[1] == og_app_id or not self._is_live(app):
                     continue
                 if app[3] == new_day and (app[4] < new_end and app[5] > new_start):
                     return f"conflict with temporary appointment {app[0]}"
@@ -417,11 +555,13 @@ class Database:
 
 
     #append new temp reschedule
-    def append_new_temp_app(self, new_day, new_start, new_end):
+    @_locked
+    def append_new_temp_app(self, new_day, new_start, new_end, expires_at="", new_date=None):
+        self._ensure_temp_schema()
         df = pd.read_csv(self._path(TEMP_APPS_CSV))
         id = self._next_id(df)
         ap_start, ap_end = self.convert_24_to_12h(new_start, new_end)  # raises on bad times, before anything is written
-        new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, 0, 0]
+        new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, 0, 0, expires_at]
         print(f"new_temp_app: {new_temp_app}")
         with open(self._path(TEMP_APPS_CSV), mode='a', encoding='utf-8', newline='') as file:
             writer = csv.writer(file)
@@ -429,27 +569,35 @@ class Database:
 
         self.temp_app = new_temp_app
         #will also return message for the tutor, requires second phone number though
-        return f"Appointment for {self.og_app[0]} changed to {new_day}, {ap_start}-{ap_end}."
+        when = self._label(new_day, new_date) if new_date else new_day
+        return f"Appointment for {self.og_app[0]} changed to {when}, {ap_start}-{ap_end}."
     
+    @_locked
     def append_temp_cancel(self):
+        self._ensure_temp_schema()
         df = pd.read_csv(self._path(TEMP_APPS_CSV))
         id = self._next_id(df)
+        #the cancellation lasts until the cancelled occurrence is over; then the standing appointment is back
+        occurrence = self._next_occurrence_date(self.og_app[2], self.og_app[4])
+        expires_at = datetime.combine(occurrence, self._parse_time(self.og_app[4])).isoformat(timespec="minutes")
         #student_id is the appointment's owner (og_app[1]), which is not always the sender:
         #a tutor can cancel on behalf of a student.
-        new_temp_app = [id, self.og_app[0], self.og_app[1], "cancel", "00:00", "00:00", 1, 0]
+        new_temp_app = [id, self.og_app[0], self.og_app[1], CANCEL_MARKER, "00:00", "00:00", 1, 0, expires_at]
         print(f"(canceled app) new_temp_app: {new_temp_app}")
         with open(self._path(TEMP_APPS_CSV), mode='a', encoding='utf-8', newline='') as file:
             writer = csv.writer(file)
             writer.writerow(new_temp_app)
+        return occurrence
 
     def _is_already_canceled(self, app_id):
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
             for app in reader:
-                if self._is_active_temp(app) and app[1] == str(app_id) and app[3] == "cancel":
+                if self._is_active_cancel(app) and app[1] == str(app_id):
                     return True
         return False
 
+    @_locked
     def cancel_appointment(self, student_name, day):
         if not self.find_student(student_name):
             return f"student \'{student_name}\' not found in database. Make sure the student is registered in the database first."
@@ -461,16 +609,18 @@ class Database:
         if self._is_already_canceled(self.og_app[0]):
             return f"The appointment on {day} is already canceled."
 
-        self.append_temp_cancel()
+        occurrence = self.append_temp_cancel()
+        label = self._label(day, occurrence)
         start, end = self.convert_24_to_12h(self.og_app[3], self.og_app[4])
         if self.is_tutor():
-            text = f"Your tutor canceled your appointment on {day} {start}-{end}. Please consult them if you have any questions."
+            text = f"Your tutor canceled your appointment on {label} {start}-{end}. Please consult them if you have any questions."
         else:
-            text = f"{self.user[PEOPLE_NAME]} canceled their appointment on {day} {start}-{end}. Please discuss with them if you have any questions."
+            text = f"{self.user[PEOPLE_NAME]} canceled their appointment on {label} {start}-{end}. Please discuss with them if you have any questions."
         self._queue(self._other_party(), text)
-        return f"appointment on {day} successfully canceled temporarily."
+        return f"appointment on {label} successfully canceled temporarily."
 
 
+    @_locked
     def cancel_reschedule_request(self, student_name, temp_id=None):
         if not self.find_student(student_name):
             return f"student \'{student_name}\' not found in database. Make sure the student is registered in the database first."
@@ -480,6 +630,7 @@ class Database:
         if temp_id is None:
             temp_app_list = self._find_student_temp_apps()
             if len(temp_app_list) == 0:
+                print("_find_student_temp_app couldnt find anything")
                 return f"no temporary appointment requests found for student '{student_name}'."
             if len(temp_app_list) > 1:
                 return ("student has many temporary appointment requests. "
@@ -489,7 +640,10 @@ class Database:
             temp_id = temp_app_list[0][0]
         #the id must belong to this student, so nobody can remove another student's request by id
         if not self._find_temp_app(temp_id, self.student[0]):
+            print("_find_temp_app couldnt find anything")
             return f"temporary appointment {temp_id} not found for {student_name}."
+        if not self._is_live(self.temp_app):
+            return f"temporary appointment {temp_id} has already expired."
 
         #read as strings: the id may be an int (from the model) or a str (from the lookup above)
         df = pd.read_csv(self._path(TEMP_APPS_CSV), dtype=str)
@@ -505,6 +659,7 @@ class Database:
         return f"temporary appointment {temp_id} removed."
 
 
+    @_locked
     def remove_appointment(self, student_name, day, app_id=None):
         if not self.is_tutor():
             return "Permission denied: only tutors can permanently remove appointments."
@@ -535,6 +690,7 @@ class Database:
 
 
     #approve or deny schedule request
+    @_locked
     def approve_appointment(self, student_name, approval, temp_id=None):
         if not self.is_tutor():
             return "Permission denied: only tutors can approve or deny requests."
@@ -554,6 +710,8 @@ class Database:
 
         if not self._find_temp_app(temp_id, self.student[0]):
             return f"temporary appointment {temp_id} not found for {student_name}."
+        if not self._is_live(self.temp_app):
+            return f"temporary appointment {temp_id} has already expired, so it can no longer be approved or denied."
 
         # The agent sends a boolean; the CSV (and _is_active_temp) use 1 / 0.
         approval_value = 1 if approval in (True, 1, "1", "true", "True") else 0
@@ -568,6 +726,7 @@ class Database:
 
     #-----------------------Adding new entries to database (Tutor Specific)----------------------------
     #Add new student to database
+    @_locked
     def add_new_student(self, name, phone_num):
         df = pd.read_csv(self._path(PEOPLE_CSV))
         id = self._next_id(df)
@@ -585,6 +744,7 @@ class Database:
         return f"New student {name} added."
 
     #Add new appointment to database
+    @_locked
     def add_new_app(self, student_name, day, start_time, end_time):
         if self.check_conflicts(day, start_time, end_time):
             return "conflicts with another appointment, select a different time."
