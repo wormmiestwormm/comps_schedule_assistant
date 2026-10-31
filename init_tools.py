@@ -41,7 +41,7 @@ def build_tools():
                 },
                 "phone_num": {
                     "type": "string",
-                    "description": "The phone number of the student. Formatted as a string of 10 digits. ex: \"13102149876\"."
+                    "description": "The phone number of the student. Formatted as a string of 10 digits. inputs from the user may be formatted with strings and/or parentheses. example: \'111-222-3333\', \'(111)-222-3333\', \'1112223333\'. In these cases, strip the string down to just the 10 digits when inputting them as arguments."
                 }
             },
             "required": ["name", "phone_num"],
@@ -101,7 +101,7 @@ def build_tools():
                 },
                 "new_end": {
                     "type": "string",
-                    "description": "the ending time of the new appointment. If not mentioned, reconfirm with the user what end time they would want. Structured \'HH:MM\'. Example: \'10:00\', \'15:00\'"
+                    "description": "the ending time of the new appointment. If not mentioned, default the input to one hour after the start time. Structured \'HH:MM\'. Example: start time: \'10:00\' end time: \'11:00\', start time: \'15:00\', end time: \'16:00\'"
                 }
             },
             "required": ["student_name", "o_app_day", "new_day", "new_start", "new_end"],
