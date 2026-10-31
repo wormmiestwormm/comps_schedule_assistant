@@ -525,12 +525,19 @@ class Database:
         return_message = self.append_new_temp_app(new_day, new_start, new_end, expires_at, new_date)
         start, end = self.convert_24_to_12h(self.temp_app[4], self.temp_app[5])
         old_label, new_label = self._label(o_app_day, orig_date), self._label(new_day, new_date)
-        if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
-            request = f"{self.user[PEOPLE_NAME]} asked to move their {old_label} appointment"
+        if self.is_tutor():
+            self._queue(
+                self.student,
+                f"Your tutor rescheduled your appointment from {old_label} to {new_label} "
+                f"{start}-{end}. This change is approved."
+            )
         else:
-            request = (f"{self.user[PEOPLE_NAME]} asked to move "
-                       f"{self.student[PEOPLE_NAME]}'s {old_label} appointment")
-        self._queue(self.get_tutor(), f"{request} to {new_label} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
+            if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
+                request = f"{self.user[PEOPLE_NAME]} asked to move their {old_label} appointment"
+            else:
+                request = (f"{self.user[PEOPLE_NAME]} asked to move "
+                           f"{self.student[PEOPLE_NAME]}'s {old_label} appointment")
+            self._queue(self.get_tutor(), f"{request} to {new_label} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
         return return_message
 
 
@@ -561,7 +568,8 @@ class Database:
         df = pd.read_csv(self._path(TEMP_APPS_CSV))
         id = self._next_id(df)
         ap_start, ap_end = self.convert_24_to_12h(new_start, new_end)  # raises on bad times, before anything is written
-        new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, 0, 0, expires_at]
+        approval = 1 if self.is_tutor() else 0
+        new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, approval, 0, expires_at]
         print(f"new_temp_app: {new_temp_app}")
         with open(self._path(TEMP_APPS_CSV), mode='a', encoding='utf-8', newline='') as file:
             writer = csv.writer(file)

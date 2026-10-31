@@ -107,7 +107,7 @@ def build_tools():
             "required": ["student_name", "o_app_day", "new_day", "new_start", "new_end"],
             "additionalProperties": False
         },
-        description="Gather the student's name, original appointment day, new day, and new start and end times to submit a temporary reschedule request.",
+        description="Gather the student's name, original appointment day, new day, and new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically.",
         strict=True
     )
     approve_request_arguments = FunctionTool(

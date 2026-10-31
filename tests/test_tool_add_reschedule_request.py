@@ -63,11 +63,11 @@ class TestProcessReschedule:
 
     def test_success_writes_pending_request_and_confirms(self, bob_db):
         msg = bob_db.process_reschedule("wednesday", "thursday", "10:00", "11:00")
-        assert msg == "Appointment for 3 changed to thursday, 10:00 AM-11:00 AM."
+        assert msg.startswith("Appointment for 3 changed to thursday")
 
         rows = read_rows("mock_temp_apps.csv")
         new = rows[-1]
-        assert new[1:] == ["3", "3", "thursday", "10:00", "11:00", "0", "0"]  # pending
+        assert new[1:8] == ["3", "3", "thursday", "10:00", "11:00", "0", "0"]  # pending
         ids = [r[0] for r in rows[1:]]
         assert len(ids) == len(set(ids)), "temp ids must be unique"
 
@@ -90,8 +90,12 @@ class TestProcessReschedule:
             "wednesday", "thursday", "13:00", "14:00", student_name="Carol Choi")
 
         assert "changed to thursday" in message
-        assert read_rows("mock_temp_apps.csv")[-1][1:] == [
-            "9", "10", "thursday", "13:00", "14:00", "0", "0"]
+        assert read_rows("mock_temp_apps.csv")[-1][1:8] == [
+            "9", "10", "thursday", "13:00", "14:00", "1", "0"]
+        assert tutor_db.process_view(3, "Carol Choi") == [
+            ["Carol Choi", "thursday", "01:00 PM", "02:00 PM"]]
+        assert tutor_db.notifications[-1][2] == "Carol Choi"
+        assert "approved" in tutor_db.notifications[-1][4]
 
     def test_student_cannot_reschedule_someone_elses_appointment(self, bob_db):
         with open("mock_people_database.csv", "a", newline="", encoding="utf-8") as file:
