@@ -84,8 +84,8 @@ def build_tools():
             "type": "object",
             "properties": {
                 "student_name": {
-                    "type": ["string", "null"],
-                    "description": "For a tutor, the full name of the student whose appointment is being rescheduled. Students can leave this null; their name is identified automatically."
+                    "type": ["string"],
+                    "description": "The first or full name of the student whose appointment is being rescheduled. If the user is a student, this information can be found in the student details provided. tutor, they must provide you with this field."
                 },
                 "o_app_day": {
                     "type": "string",
@@ -101,7 +101,7 @@ def build_tools():
                 },
                 "new_end": {
                     "type": "string",
-                    "description": "the ending time of the new appointment. If not mentioned, default the input to one hour after the start time. Structured \'HH:MM\'. Example: start time: \'10:00\' end time: \'11:00\', start time: \'15:00\', end time: \'16:00\'"
+                    "description": "the ending time of the new appointment. By default, this is one hour after the starting time, and will not be mentioned in the prompt. Fill in as one hour after starting time unless otherwise stated by the user. Structured \'HH:MM\'. Example: start time: \'10:00\' end time: \'11:00\', start time: \'15:00\', end time: \'16:00\'"
                 }
             },
             "required": ["student_name", "o_app_day", "new_day", "new_start", "new_end"],

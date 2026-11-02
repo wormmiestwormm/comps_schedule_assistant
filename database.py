@@ -497,13 +497,7 @@ class Database:
     #--------------------------Reschedule Process-----------------------------
     #check for conflicts with standard schedule AND any existing temp appointments
     @_locked
-    def process_reschedule(self, o_app_day, new_day, new_start, new_end, student_name=None):
-        if student_name is None:
-            if self.is_tutor():
-                return "Please provide the student's name for the appointment to reschedule."
-            if self.user is None:
-                return "Unable to identify the student. Please try again."
-            student_name = self.user[PEOPLE_NAME]
+    def process_reschedule(self, o_app_day, new_day, new_start, new_end, student_name):
         if not self.find_student(student_name):
             return f"student '{student_name}' not found in database."
         if self._acting_on_other_student():
@@ -567,6 +561,9 @@ class Database:
         self._ensure_temp_schema()
         df = pd.read_csv(self._path(TEMP_APPS_CSV))
         id = self._next_id(df)
+        sched = pd.read_csv(self._path(SCHEDULE_CSV), dtype=str)
+        sched[sched["app_id"] != self.og_app[0]].to_csv(self._path(TEMP_APPS_CSV), index=False)
+        
         ap_start, ap_end = self.convert_24_to_12h(new_start, new_end)  # raises on bad times, before anything is written
         approval = 1 if self.is_tutor() else 0
         new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, approval, 0, expires_at]
@@ -688,8 +685,7 @@ class Database:
         sched = pd.read_csv(self._path(SCHEDULE_CSV), dtype=str)
         sched[sched["app_id"] != removed_id].to_csv(self._path(SCHEDULE_CSV), index=False)
 
-        #also drop temp rows (reschedule requests / cancellations) that pointed at the removed
-        #appointment, otherwise they would linger as orphans and still show up in schedule views
+        #also drop temp rows (reschedule requests / cancellations) that pointed at the removed appointment
         temp = pd.read_csv(self._path(TEMP_APPS_CSV), dtype=str)
         temp[temp["app_id"] != removed_id].to_csv(self._path(TEMP_APPS_CSV), index=False)
         start, end = self.convert_24_to_12h(self.og_app[3], self.og_app[4])

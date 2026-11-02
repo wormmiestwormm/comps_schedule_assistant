@@ -233,7 +233,6 @@ class FoundryModel():
         record["latency_s"] = round(record["latency_s"], 3)
         self.last_turn = record
         self._log(record)
-        print(f"Agent response: {reply}")
         return reply
 
     #------------------------Entry point used by the webhook-----------------
