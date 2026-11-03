@@ -48,8 +48,9 @@ class SinchModule():
     def send_text(self, return_message, sender_identity):
         sender_identity = "+" + str(sender_identity)
         return_message = str(return_message)
+        print(return_message)
+        
         number = str(os.environ.get('SINCHPHONENUMBER'))
-        print(f"----------return message-----------\n{return_message}")
         app_id = os.environ.get('SINCHAPPID')
         payload = {
             "app_id": app_id,
@@ -85,7 +86,7 @@ app.add_url_rule("/webhook", "webhook", module.webhook, methods=["POST"])
 if __name__ == "__main__":
     module = SinchModule()
     app.run(host="0.0.0.0", port=5000)
-    #module.main("Hello!", "")
+    #module.main("what is the date for that appointment exactly?", "14242120987")
     #print("hello!")
     
     #reschedule 1 14:00 15:00

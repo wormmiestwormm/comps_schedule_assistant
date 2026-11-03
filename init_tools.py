@@ -107,7 +107,7 @@ def build_tools():
             "required": ["student_name", "o_app_day", "new_day", "new_start", "new_end"],
             "additionalProperties": False
         },
-        description="Gather the student's name, original appointment day, new day, and new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically.",
+        description="Gather the student's name, original appointment day, new day, and new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically. The starting time of the original appointment is not needed, do not ask for it.",
         strict=True
     )
     approve_request_arguments = FunctionTool(

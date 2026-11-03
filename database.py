@@ -22,6 +22,21 @@ CANCEL_MARKERS = {"cancel", "canceled"}
 #The CSV files are shared by every webhook thread. This lock makes each read-modify-write atomic and
 #keeps readers from seeing a half-written file. (Single process only; it can't protect several workers.)
 _CSV_LOCK = threading.RLock()
+
+def _append_csv_row(path, row):
+    """Append one row. If the file doesn't end with a newline (common after hand-editing), add one first,
+    otherwise the new row gets glued onto the previous line ('17:00' + '9,4,...' -> '17:009,4,...')."""
+    needs_newline = False
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, mode='rb') as f:
+            f.seek(-1, os.SEEK_END)
+            needs_newline = f.read(1) not in (b"\n", b"\r")
+    with open(path, mode='a', encoding='utf-8', newline='') as f:
+        if needs_newline:
+            f.write("\r\n")
+        csv.writer(f).writerow(row)
+        
+        
 def _locked(fn):
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
@@ -116,7 +131,9 @@ class Database:
         try:
             return datetime.fromisoformat(expires) > self.now()
         except ValueError:
-            return True   #not a date (e.g. the header row): don't hide it
+            if expires != "expires_at":   #the header row is expected to be unreadable; anything else is a typo
+                print(f"WARNING: temp row {app[0]} has an unreadable expires_at {expires!r}; it will never expire. Fix it in the CSV.")
+            return True
 
     @staticmethod
     def _is_cancel_row(app):
@@ -498,6 +515,8 @@ class Database:
     #check for conflicts with standard schedule AND any existing temp appointments
     @_locked
     def process_reschedule(self, o_app_day, new_day, new_start, new_end, student_name):
+        if not student_name:
+            return "Please provide the student's name for the appointment to reschedule."
         if not self.find_student(student_name):
             return f"student '{student_name}' not found in database."
         if self._acting_on_other_student():
@@ -561,16 +580,11 @@ class Database:
         self._ensure_temp_schema()
         df = pd.read_csv(self._path(TEMP_APPS_CSV))
         id = self._next_id(df)
-        sched = pd.read_csv(self._path(SCHEDULE_CSV), dtype=str)
-        sched[sched["app_id"] != self.og_app[0]].to_csv(self._path(TEMP_APPS_CSV), index=False)
-        
         ap_start, ap_end = self.convert_24_to_12h(new_start, new_end)  # raises on bad times, before anything is written
         approval = 1 if self.is_tutor() else 0
         new_temp_app = [id, self.og_app[0], self.og_app[1], new_day, new_start, new_end, approval, 0, expires_at]
         print(f"new_temp_app: {new_temp_app}")
-        with open(self._path(TEMP_APPS_CSV), mode='a', encoding='utf-8', newline='') as file:
-            writer = csv.writer(file)
-            writer.writerow(new_temp_app)
+        _append_csv_row(self._path(TEMP_APPS_CSV), new_temp_app)
 
         self.temp_app = new_temp_app
         #will also return message for the tutor, requires second phone number though
@@ -589,9 +603,7 @@ class Database:
         #a tutor can cancel on behalf of a student.
         new_temp_app = [id, self.og_app[0], self.og_app[1], CANCEL_MARKER, "00:00", "00:00", 1, 0, expires_at]
         print(f"(canceled app) new_temp_app: {new_temp_app}")
-        with open(self._path(TEMP_APPS_CSV), mode='a', encoding='utf-8', newline='') as file:
-            writer = csv.writer(file)
-            writer.writerow(new_temp_app)
+        _append_csv_row(self._path(TEMP_APPS_CSV), new_temp_app)
         return occurrence
 
     def _is_already_canceled(self, app_id):
@@ -742,9 +754,7 @@ class Database:
         new_student[PEOPLE_PHONE] = f"1{phone_num}"
         new_student[PEOPLE_NAME] = name
         new_student[PEOPLE_ROLE] = "student"
-        with open(self._path(PEOPLE_CSV), mode='a', encoding='utf-8', newline='') as file:
-            writer = csv.writer(file)
-            writer.writerow(new_student)
+        _append_csv_row(self._path(PEOPLE_CSV), new_student)
         return f"New student {name} added."
 
     #Add new appointment to database
@@ -758,9 +768,7 @@ class Database:
         df = pd.read_csv(self._path(SCHEDULE_CSV))
         id = self._next_id(df)
         new_app = [id, self.student[0], day, start_time, end_time]
-        with open(self._path(SCHEDULE_CSV), mode='a', encoding='utf-8', newline='') as file:
-            writer = csv.writer(file)
-            writer.writerow(new_app)
+        _append_csv_row(self._path(SCHEDULE_CSV), new_app)
 
         ap_start, ap_end = self.convert_24_to_12h(start_time, end_time)
         return f"Appointment for {student_name} on {day}, {ap_start}-{ap_end} added."
