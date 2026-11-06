@@ -532,6 +532,10 @@ class Database:
             return ("Could not understand that day or time. Days must be weekday names and times must be "
                     "HH:MM. Please clarify with the user.")
 
+        df = pd.read_csv(self._path(TEMP_APPS_CSV), dtype=str)
+        remaining = df[(df["student_id"] != str(self.student[PEOPLE_ID]))|(df["app_id"] != str(self.og_app[0]))]
+        remaining.to_csv(self._path(TEMP_APPS_CSV), index=False)
+        
         conflict_check_result = self.check_conflicts(new_day, new_start, new_end)
         if conflict_check_result:
             return conflict_check_result

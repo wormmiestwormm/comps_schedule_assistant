@@ -101,13 +101,13 @@ def build_tools():
                 },
                 "new_end": {
                     "type": "string",
-                    "description": "the ending time of the new appointment. By default, this is one hour after the starting time, and will not be mentioned in the prompt. Fill in as one hour after starting time unless otherwise stated by the user. Structured \'HH:MM\'. Example: start time: \'10:00\' end time: \'11:00\', start time: \'15:00\', end time: \'16:00\'"
+                    "description": "the ending time of the new appointment. By default, this is one hour after the starting time. Structured \'HH:MM\'. Example: start time: \'10:00\' end time: \'11:00\', start time: \'15:00\', end time: \'16:00\'"
                 }
             },
             "required": ["student_name", "o_app_day", "new_day", "new_start", "new_end"],
             "additionalProperties": False
         },
-        description="Gather the student's name, original appointment day, new day, and new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically. The starting time of the original appointment is not needed, do not ask for it.",
+        description="Gather the student's name, original appointment day, new day, and new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically. ",
         strict=True
     )
     approve_request_arguments = FunctionTool(

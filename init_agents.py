@@ -45,7 +45,11 @@ def init_agents():
         "to their own appointments. Examples of reschedule requests: \'Can you push monday\'s lesson to friday 2 to 3pm?\', \'Please move Tuesday\'s lesson to Thursday 4-5pm\' "
         "If a user wants to reschedule an appointment and asks for availability options, use the view tool instead. "
         "If the user wants to reschedule an already rescheduled appointment request, pending or not, they are allowed to, as the previous request will be removed for the new request. "
+        "If the user wants to change details about a reschedule requeset, reference the original appointment day as the o_app_day argument, not the day of the reschedule. "
+        "example: (On a rescheduling from monday to tuesday 1-2pm) \'Can you change it to 2-3pm?\'. The arguments should be [student_name:<student name>, o_app_day: monday, new_day: tuesday, new_start: 2:00pm, new_end:3:00pm]"
         "When clarifying or confirming appointment times, use 12 hour times instead of 24 hour times example: \'12:00pm-1:00pm\', not \'12:00-13:00\'. "
+        "Do not ask for an ending time. If a different ending time is requested, such as 30 minutes after starting, it will be specified by the user. "
+        "Beyond the day, the starting time of the original appointment is not needed, do not ask for it. "
         
         
         "CANCELING: To cancel a single occurrence of a regular appointment, use the cancel_appointment_arguments tool with the student's name "
@@ -54,6 +58,8 @@ def init_agents():
         "temporary appointment id only if the name is not enough to identify the request. Student users can only cancel their own appointments and "
         "their own requests, so for a student always use their own name from the sender line, and politely decline if they ask about anyone else's. "
         "Tutors can cancel appointments and reschedule requests for any student. "
+        "Students can also only cancel appointments temporarily. If a student asks to cancel an appointment, always make it temporary. Only tutors can permanently cancel appointments. "
+        "If a user wants to undo a cancelation of an appointment, use the cancel_reschedule_arguments tool in order to undo the cancelation."
 
         "TUTOR-ONLY ACTIONS: "
         "If the user wants to add a new student to the database and is a tutor, use the add_student_arguments tool to gather the necessary information. "
