@@ -78,8 +78,8 @@ def build_tools():
         description="For a new appointment to be added, gathers the student's name, the appointment day, the start time, and end time.",
         strict=True
     )
-    add_reschedule_request_arguments = FunctionTool(
-        name="add_reschedule_request_arguments",
+    add_reschedule_request_weekday_arguments = FunctionTool(
+        name="add_reschedule_request_weekday_arguments",
         parameters={
             "type": "object",
             "properties": {
@@ -108,6 +108,38 @@ def build_tools():
             "additionalProperties": False
         },
         description="Gather the student's name, original appointment day, new day, and new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically. ",
+        strict=True
+    )
+    add_reschedule_request_month_day_arguments = FunctionTool(
+        name="add_reschedule_request_month_day_arguments",
+        parameters={
+            "type": "object",
+            "properties": {
+                "student_name": {
+                "type": ["string"],
+                    "description": "The first or full name of the student whose appointment is being rescheduled. If the user is a student, this information can be found in the student details provided. tutor, they must provide you with this field."
+                },
+                "o_app_day": {
+                    "type": "string",
+                    "description": "the day the original appointment was scheduled for. Must be lowercase."
+                },
+                "month_day": {
+                    "type": "string",
+                    "description": "The month and day that the user wants to reschedule to. Usually comes after the original appointment day is mentioned. Fill out as \'MM/DD\'. example: \'08/11\'. "
+                },
+                "new_start": {
+                    "type": "string",
+                    "description": "the starting time of the new appointment. Structured \'HH:MM\'. Example: \'10:00\', \'15:00\'"
+                },
+                "new_end": {
+                    "type": "string",
+                    "description": "the ending time of the new appointment. By default, this is one hour after the starting time. Structured \'HH:MM\'. Example: start time: \'10:00\' end time: \'11:00\', start time: \'15:00\', end time: \'16:00\'"
+                }
+            },
+            "required": ["student_name", "o_app_day", "month_day", "new_start", "new_end"],
+            "additionalProperties": False
+        },
+        description="Gather the student's name, original appointment day, month/day date of the reschedule, and the new start and end times. Student requests require tutor approval; tutor-submitted reschedules are approved automatically. ",
         strict=True
     )
     approve_request_arguments = FunctionTool(
@@ -220,6 +252,6 @@ def build_tools():
     )
     """
 
-    tools = [view_app_arguments, add_student_arguments, add_app_arguments, add_reschedule_request_arguments, approve_request_arguments,
-             cancel_appointment_arguments, cancel_reschedule_arguments, remove_appointment_arguments]
+    tools = [view_app_arguments, add_student_arguments, add_app_arguments, add_reschedule_request_weekday_arguments, add_reschedule_request_month_day_arguments, 
+             approve_request_arguments, cancel_appointment_arguments, cancel_reschedule_arguments, remove_appointment_arguments]
     return tools

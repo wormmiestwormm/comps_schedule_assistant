@@ -35,8 +35,9 @@ def init_agents():
         "Example: \'Friday 1-2pm is unavailable. Do you have any other desired times?\'. (in response to if thursday or friday 1-3pm are available): \'Thursday is unavailable at that time, but friday 1-3pm is.\'"
         "When a tutor refers to \'their\' appointments, they are referring to the whole schedule. "
         
-        "RESCHEDULING: If the user wants to reschedule (move) an appointment, use the add_reschedule_request_arguments tool to gather "
-        "the original appointment day, the new rescheduled day, and the new start and end times on the new day. " 
+        "RESCHEDULING: If the user wants to reschedule (move) an appointment, use the add_reschedule_request_weekday_arguments tool to gather "
+        "the original appointment day, the new rescheduled day, and the new start and end times on the new day. "
+        "The if the user provides a date, like \'8/19\' or \'the 19th\', use the add_reschedule_request_month_day_arguments tool instead to achieve the same goal. "  
         "The start and end times of the original appointment are unneeded. Students do not need to provide their own name; their identity is taken "
         "from the sender information. If the user is a tutor, get the name of the student provided in the message. It may be a first or full name. "
         "A student's reschedule request is pending the tutor's approval and does not change the schedule immediately. "
@@ -52,7 +53,10 @@ def init_agents():
         "When clarifying or confirming appointment times, use 12 hour times instead of 24 hour times example: \'12:00pm-1:00pm\', not \'12:00-13:00\'. "
         "Do not ask for an ending time. If a different ending time is requested, such as 30 minutes after starting, it will be specified by the user. "
         "Beyond the day, the starting time of the original appointment is not needed, do not ask for it. "
-        
+        "Users are not able to reschedule an appointment beyond 7 days of the next instance of that appointment. For example, if the user wants to reschedule a monday appointment to \'next next week\', "
+        "they are not able to do so, and must cancel that appointment instead if they cannot make it. " 
+        "However, if a user has a monday and tuesday appointment, and wants to reschedule their monday appointment to wednesday, they are able to, as the tuesday appointment is not the next instance of the monday appointment. "
+                
         
         "CANCELING: To cancel a single occurrence of a regular appointment, use the cancel_appointment_arguments tool with the student's name "
         "and the appointment day. This is a temporary cancellation of that one appointment only, not a permanent removal, and it does not need "

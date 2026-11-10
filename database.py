@@ -119,7 +119,28 @@ class Database:
         expires = max(datetime.combine(orig_date, self._parse_time(self.og_app[4])),
                       datetime.combine(new_date, new_end_t))
         return orig_date, new_date, expires.isoformat(timespec="minutes")
-
+    
+    
+    def _resolve_month_day_reschedule(self, month_day, new_end):
+        orig_date = self._next_occurrence_date(self.og_app[2], self.og_app[4])
+        
+        current_year = self.now().year
+        date_obj_current = datetime.strptime(f"{month_day}/{current_year}", "%m/%d/%Y")
+        new_day = date_obj_current.strftime("%A").lower()
+        new_date = date_obj_current.date()
+        
+        new_slot_end = datetime.combine(
+            new_date,
+            self._parse_time(new_end),
+        )
+        expires = max(
+            datetime.combine(orig_date, self._parse_time(self.og_app[4])),
+            new_slot_end,
+        )
+        
+        return orig_date, new_day, new_date, expires.isoformat(timespec="minutes")
+    
+    
     def _is_live(self, app):
         """A temp row is live until it is marked completed or its expires_at passes.
         Rows with no expires_at (older data) never expire."""
@@ -557,6 +578,52 @@ class Database:
             self._queue(self.get_tutor(), f"{request} to {new_label} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
         return return_message
 
+    
+    @_locked
+    def process_month_day_reschedule(self, o_app_day, month_day, new_start, new_end, student_name):
+        if not student_name:
+            return "Please provide the student's name for the appointment to reschedule."
+        if not self.find_student(student_name):
+            return f"student '{student_name}' not found in database."
+        if self._acting_on_other_student():
+            return "Permission denied: students can only reschedule their own appointments."
+        if not self._find_og_app(o_app_day, self.student[PEOPLE_ID]):
+            return f"{self.student[PEOPLE_NAME]}'s appointment on {o_app_day} was not found. Please clarify with the user."
+
+        try:
+            if self._parse_time(new_end) <= self._parse_time(new_start):
+                return "The new end time must be after the start time. Please clarify with the user."
+            orig_date, new_day, new_date, expires_at = self._resolve_month_day_reschedule(
+                month_day, new_end)
+        except ValueError:
+            return ("Could not understand that day or time. Days must be weekday names and times must be "
+                    "HH:MM. Please clarify with the user.")
+    
+        df = pd.read_csv(self._path(TEMP_APPS_CSV), dtype=str)
+        remaining = df[(df["student_id"] != str(self.student[PEOPLE_ID]))|(df["app_id"] != str(self.og_app[0]))]
+        remaining.to_csv(self._path(TEMP_APPS_CSV), index=False)
+        
+        conflict_check_result = self.check_conflicts(new_day, new_start, new_end)
+        if conflict_check_result:
+            return conflict_check_result
+        return_message = self.append_new_temp_app(new_day, new_start, new_end, expires_at, new_date)
+        start, end = self.convert_24_to_12h(self.temp_app[4], self.temp_app[5])
+        old_label, new_label = self._label(o_app_day, orig_date), self._label(new_day, new_date)
+        if self.is_tutor():
+            self._queue(
+                self.student,
+                f"Your tutor rescheduled your appointment from {old_label} to {new_label} "
+                f"{start}-{end}. This change is approved."
+            )
+        else:
+            if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
+                request = f"{self.user[PEOPLE_NAME]} asked to move their {old_label} appointment"
+            else:
+                request = (f"{self.user[PEOPLE_NAME]} asked to move "
+                           f"{self.student[PEOPLE_NAME]}'s {old_label} appointment")
+            self._queue(self.get_tutor(), f"{request} to {new_label} {start}-{end} (request #{self.temp_app[0]}). Reply to approve or deny.")
+        return return_message
+    
 
     def check_conflicts(self, new_day, new_start, new_end):
         og_app_id = self.og_app[0] if self.og_app else None
