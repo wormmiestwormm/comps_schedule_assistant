@@ -14,19 +14,18 @@ import pytest
 
 import init_tools
 from database import Database
-from helpers import bug
 
 # tool name -> Database method it must call
 DISPATCH = {
     "view_app_arguments": "process_view",
     "add_student_arguments": "add_new_student",
     "add_appointment_arguments": "add_new_app",
-    "add_reschedule_request_arguments": "process_reschedule",
+    "add_reschedule_request_weekday_arguments": "process_weekday_reschedule",
+    "add_reschedule_request_month_day_arguments": "process_month_day_reschedule",
     "approve_request_arguments": "approve_appointment",
-}
-SCHEMA_MISMATCH = {
-    "add_student_arguments": "tool arg 'phone_number' vs method param 'phone_num'",
-    "add_appointment_arguments": "tool arg 'app_day' vs method param 'day'",
+    "cancel_appointment_arguments": "cancel_appointment",
+    "cancel_reschedule_arguments": "cancel_reschedule_request",
+    "remove_appointment_arguments": "remove_appointment",
 }
 
 
@@ -60,6 +59,10 @@ def agent(monkeypatch):
     monkeypatch.setattr(foundry_module, "DefaultAzureCredential", MagicMock())
 
     fake_db = create_autospec(Database, instance=True)
+    fake_db.user = ["3", "Bob", "13107810954", "student", "conv_1"]
+    fake_db.notifications = []
+    fake_db.sender_context.return_value = None
+    fake_db.is_tutor.return_value = True
     fake_db.find_user.return_value = True
     fake_db.get_convo_id.return_value = "conv_1"
     monkeypatch.setattr(foundry_module, "Database", MagicMock(return_value=fake_db))
@@ -106,8 +109,7 @@ class TestReadMessage:
 # ------------------------ read_message: tool routing -----------------------
 def _routing_params():
     for tool_name, method in DISPATCH.items():
-        marks = [bug(SCHEMA_MISMATCH[tool_name])] if tool_name in SCHEMA_MISMATCH else []
-        yield pytest.param(tool_name, method, id=tool_name, marks=marks)
+        yield pytest.param(tool_name, method, id=tool_name)
 
 
 class TestToolRouting:
@@ -205,9 +207,10 @@ class TestInitAgents:
 
     @pytest.mark.parametrize("tool_name", [
         "view_app_arguments", "add_student_arguments", "add_appointment_arguments",
-        "add_reschedule_request_arguments",
-        pytest.param("approve_request_arguments", marks=bug(
-            "instructions never mention the approve tool, so the model has no guidance")),
+        "add_reschedule_request_weekday_arguments",
+        "add_reschedule_request_month_day_arguments",
+        "approve_request_arguments", "cancel_appointment_arguments",
+        "cancel_reschedule_arguments", "remove_appointment_arguments",
     ])
     def test_instructions_mention_tool(self, created, tool_name):
         assert tool_name in created["definition"].instructions

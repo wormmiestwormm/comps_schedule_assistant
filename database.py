@@ -123,16 +123,23 @@ class Database:
     
     def _resolve_month_day_reschedule(self, month_day, new_end):
         orig_date = self._next_occurrence_date(self.og_app[2], self.og_app[4])
-        
-        current_year = self.now().year
-        date_obj_current = datetime.strptime(f"{month_day}/{current_year}", "%m/%d/%Y")
-        new_day = date_obj_current.strftime("%A").lower()
-        new_date = date_obj_current.date()
-        
-        new_slot_end = datetime.combine(
-            new_date,
-            self._parse_time(new_end),
-        )
+        now = self.now()
+        new_end_time = self._parse_time(new_end)
+        datetime.strptime(f"{month_day}/2000", "%m/%d/%Y")
+        year = now.year
+        while True:
+            try:
+                date_obj = datetime.strptime(f"{month_day}/{year}", "%m/%d/%Y")
+            except ValueError:
+                year += 1
+                continue
+            new_date = date_obj.date()
+            new_slot_end = datetime.combine(new_date, new_end_time)
+            if new_slot_end > now:
+                break
+            year += 1
+
+        new_day = date_obj.strftime("%A").lower()
         expires = max(
             datetime.combine(orig_date, self._parse_time(self.og_app[4])),
             new_slot_end,
@@ -218,16 +225,26 @@ class Database:
     def find_user(self, phone_num):
         print("attempting to find user")
         print(phone_num)
+        user_list = []
         with open(self._path(PEOPLE_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
-
             #find user phone number in database
             for u in reader:
                 if len(u) > PEOPLE_PHONE and u[PEOPLE_PHONE] == phone_num:
-                    print(f"user is: {u[PEOPLE_NAME]}")
-                    self.phone_num = phone_num
-                    self.user = u
-                    return True
+                    user_list.append(u)
+        
+        self.phone_num = phone_num
+        if len(user_list) == 1:
+            self.user = user_list[0]
+            print(f"user is: {u[PEOPLE_NAME]}")
+            return True
+        elif len(user_list) > 1:
+            user_str = ""
+            for u in user_list:
+                user_str += f"{u[PEOPLE_NAME]}"
+            self.user = ["?", user_str, phone_num, "student", user_list[0][PEOPLE_CONVO]]
+            print(f"multiple students registered under phone number: \n{user_list}")
+            return True
         print(f"user {phone_num} not found")
         return False
 
@@ -312,7 +329,7 @@ class Database:
     #defence in depth: foundry_module.dispatch already blocks this, but the database layer should
     #never let a student act on somebody else's records even if it is called directly.
     def _acting_on_other_student(self):
-        return (not self.is_tutor()) and self.student is not None and self.student[0] != self.user[0]
+        return (not self.is_tutor()) and self.student is not None and self.student[PEOPLE_PHONE] != self.user[PEOPLE_PHONE]
 
     #all temporary appointments belonging to the currently selected student
     def _find_student_temp_apps(self):
@@ -365,19 +382,19 @@ class Database:
     def process_view(self, specificity=1, student_name=None):
         print("process_view accessed")
         if specificity == 0:
-            print("individual schedule view")
-            return self.return_indie_app_list(self.user)
-        elif specificity == 1:
             print("complete schedule view")
             return self.return_complete_app_list()
-        elif specificity == 2:
+        elif specificity == 1:
             print("day schedule view")
             return self.return_day_list()
-        elif specificity == 3:
+        elif specificity == 2:
             print("student's schedule view")
             if not self.find_student(student_name):
                 return f"student \'{student_name}\' not found in database."
             return self.return_indie_app_list(self.student)
+        elif specificity == 3:
+            print("shared phone number schedule view")
+            return self.return_shared_app_list()
         else:
             return "Error: specificity argument was not one of the established values, please try again."
 
@@ -385,6 +402,7 @@ class Database:
     def return_complete_app_list(self):
         return_list = []
         og_app_ids = []
+        
         print("we do infact get to this point")
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
@@ -450,6 +468,33 @@ class Database:
             reader = csv.reader(file)
             for app in reader:
                 if app[1] == person[0] and app[0] not in og_app_ids:
+                    return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
+        converted_list = self._convert_app_list_times(return_list)
+        return converted_list
+    
+    #returns app or temp app for user
+    def return_shared_app_list(self):
+        return_list = []
+        og_app_ids = []
+        student_id_list = []
+        if self.user[PEOPLE_ID] == "?":
+            df = pd.read_csv(self._path(PEOPLE_CSV), dtype=str)
+            id_series = df.loc[df['phone_num'] == self.user[PEOPLE_PHONE], 'id']
+            student_id_list = id_series.toList()
+        else:
+            student_id_list.append(self.user[PEOPLE_ID])
+        with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
+            reader = csv.reader(file)
+            for app in reader:
+                if self._is_active_cancel(app):
+                    og_app_ids.append(app[1])
+                elif len(app) > 2 and app[2] in student_id_list and self._is_active_temp(app):
+                    return_list.append([self._get_student_name(app[2]), app[3], app[4], app[5]])
+                    og_app_ids.append(app[1])
+        with open(self._path(SCHEDULE_CSV), mode='r', encoding='utf-8') as file:
+            reader = csv.reader(file)
+            for app in reader:
+                if app[1] in student_id_list and app[0] not in og_app_ids:
                     return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
         converted_list = self._convert_app_list_times(return_list)
         return converted_list
@@ -535,7 +580,7 @@ class Database:
     #--------------------------Reschedule Process-----------------------------
     #check for conflicts with standard schedule AND any existing temp appointments
     @_locked
-    def process_reschedule(self, o_app_day, new_day, new_start, new_end, student_name):
+    def process_weekday_reschedule(self, o_app_day, new_day, new_start, new_end, student_name):
         if not student_name:
             return "Please provide the student's name for the appointment to reschedule."
         if not self.find_student(student_name):
@@ -570,7 +615,7 @@ class Database:
                 f"{start}-{end}. This change is approved."
             )
         else:
-            if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
+            if self.user[PEOPLE_PHONE] == self.student[PEOPLE_PHONE]:
                 request = f"{self.user[PEOPLE_NAME]} asked to move their {old_label} appointment"
             else:
                 request = (f"{self.user[PEOPLE_NAME]} asked to move "
@@ -616,7 +661,7 @@ class Database:
                 f"{start}-{end}. This change is approved."
             )
         else:
-            if self.user[PEOPLE_ID] == self.student[PEOPLE_ID]:
+            if self.user[PEOPLE_PHONE] == self.student[PEOPLE_PHONE]:
                 request = f"{self.user[PEOPLE_NAME]} asked to move their {old_label} appointment"
             else:
                 request = (f"{self.user[PEOPLE_NAME]} asked to move "
@@ -659,7 +704,7 @@ class Database:
 
         self.temp_app = new_temp_app
         #will also return message for the tutor, requires second phone number though
-        when = self._label(new_day, new_date) if new_date else new_day
+        when = f"{self._label(new_day, new_date)}, {new_date:%Y}" if new_date else new_day
         return f"Appointment for {self.og_app[0]} changed to {when}, {ap_start}-{ap_end}."
     
     @_locked
@@ -815,17 +860,25 @@ class Database:
     #Add new student to database
     @_locked
     def add_new_student(self, name, phone_num):
-        df = pd.read_csv(self._path(PEOPLE_CSV))
+        df = pd.read_csv(self._path(PEOPLE_CSV), dtype=str)
+        stored_phone = f"1{phone_num}"
+        existing_people = df[df.iloc[:, PEOPLE_PHONE] == stored_phone]
         id = self._next_id(df)
 
         # Build the row using the column constants so it matches what
         # find_user / find_student read. Unknown columns are left empty.
         new_student = [""] * PEOPLE_NUM_COLS
         new_student[PEOPLE_ID] = id
-        new_student[PEOPLE_PHONE] = f"1{phone_num}"
+        new_student[PEOPLE_PHONE] = stored_phone
         new_student[PEOPLE_NAME] = name
         new_student[PEOPLE_ROLE] = "student"
+        if not existing_people.empty:
+            convo_id = existing_people.iloc[0, PEOPLE_CONVO]
+            if pd.notna(convo_id):
+                new_student[PEOPLE_CONVO] = convo_id
         _append_csv_row(self._path(PEOPLE_CSV), new_student)
+        if existing_people.empty:
+            self._queue(new_student, f"Hello {name}'s parents! I am your tutor's virtual scheduling assistant! I can help with viewing and rescheduling your appointments for your tutor. If you want to reschedule any appointment, just text me and I'll get it done!")
         return f"New student {name} added."
 
     #Add new appointment to database
@@ -839,6 +892,7 @@ class Database:
         df = pd.read_csv(self._path(SCHEDULE_CSV))
         id = self._next_id(df)
         new_app = [id, self.student[0], day, start_time, end_time]
+        print(new_app)
         _append_csv_row(self._path(SCHEDULE_CSV), new_app)
 
         ap_start, ap_end = self.convert_24_to_12h(start_time, end_time)

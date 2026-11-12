@@ -125,7 +125,7 @@ class FoundryModel():
                         return "Unable to identify the student from the sender.", "forbidden"
                     args["student_name"] = database.user[1]
             name = args.get("student_name") if isinstance(args, dict) else None
-            if not name or not database.find_student(name) or database.student[0] != database.user[0]:
+            if not name or not database.find_student(name) or database.student[2] != database.user[2]:
                 return ("Permission denied: students can only do this for their own appointments. "
                         "Tell the user they can only change their own appointments."), "forbidden"
 

@@ -17,11 +17,11 @@ def build_tools():
             "properties": {
                 "specificity": {
                         "type": "integer",
-                        "description": "The filter the user wants to view their schedule with. 0 = their own schedule, 1 = the entire schedule (if the user asks for a schedule on a specific day, use this input), 2 = the schedule for the current day, 3 = the schedule for a specific student that is not the user. If the user asks for availability, input 1 or 2 depending on whether the user wants to view general availability or availability on a specific day."
+                        "description": "The filter the user wants to view their schedule with. 0 = the entire schedule (if the user asks for a schedule on a specific day, use this input), 1 = the schedule for the current day, 2 = the schedule for a specific student, 3 = the schedule for students with a shared phone number. If the user asks for availability, input 0 or 1 depending on whether the user wants to view general availability or availability on a specific day."
                 },
                 "student_name": {
                     "type": ["string", "null"],
-                    "description": "The first or full name of the student that the user wants to see the schedule for. Only fill this out if specificity = 3, otherwise leave as null."
+                    "description": "The first or full name of the student that the user wants to see the schedule for. Only fill this out if specificity = 2, otherwise leave as null."
                 }
             },
             "required": ["specificity", "student_name"],

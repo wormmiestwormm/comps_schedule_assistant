@@ -45,7 +45,8 @@ def temp_rows(d):
 
 
 def own_view(d, phone, now=MON_9AM):
-    return db(d, phone, now).process_view(0)
+    user_db = db(d, phone, now)
+    return user_db.process_view(2, user_db.user[1])
 
 
 def days(view):
@@ -62,7 +63,8 @@ def test_next_occurrence_today_until_it_ends_then_next_week():
 
 def test_reschedule_later_in_same_week():
     d = fresh(); a = db(d, ALICE)
-    msg = a.process_reschedule("monday", "wednesday", "14:00", "15:00")
+    msg = a.process_weekday_reschedule(
+        "monday", "wednesday", "14:00", "15:00", a.user[1])
     assert "wednesday Nov 4" in msg, msg
     assert temp_rows(d)[-1][-1] == "2026-11-04T15:00", temp_rows(d)[-1]
     text = a.notifications[0][4]
@@ -72,22 +74,27 @@ def test_reschedule_later_in_same_week():
 def test_reschedule_to_earlier_day_expires_at_the_LATER_slot():
     # friday -> wednesday: the Friday occurrence must stay hidden through Friday, not reappear Wednesday evening
     d = fresh(); a = db(d, ALICE)
-    a.process_reschedule("friday", "wednesday", "11:00", "12:00")
+    a.process_weekday_reschedule(
+        "friday", "wednesday", "11:00", "12:00", a.user[1])
     assert temp_rows(d)[-1][-1] == "2026-11-06T14:00", temp_rows(d)[-1]
 
 
 def test_new_slot_already_passed_moves_to_next_week():
     d = fresh(); a = db(d, ALICE, "2026-11-04T10:00")          # Wednesday
-    msg = a.process_reschedule("friday", "monday", "16:00", "17:00")   # Mon Nov 2 already gone -> Mon Nov 9
+    msg = a.process_weekday_reschedule(
+        "friday", "monday", "16:00", "17:00", a.user[1])   # Mon Nov 2 already gone -> Mon Nov 9
     assert "monday Nov 9" in msg, msg
     assert temp_rows(d)[-1][-1] == "2026-11-09T17:00", temp_rows(d)[-1]
 
 
 def test_bad_input_is_rejected_before_anything_is_written():
     d = fresh(); a = db(d, ALICE); before = len(temp_rows(d))
-    assert "Could not understand" in a.process_reschedule("monday", "funday", "14:00", "15:00")
-    assert "Could not understand" in a.process_reschedule("monday", "wednesday", "2pm", "3pm")
-    assert "end time must be after" in a.process_reschedule("monday", "wednesday", "15:00", "14:00")
+    assert "Could not understand" in a.process_weekday_reschedule(
+        "monday", "funday", "14:00", "15:00", a.user[1])
+    assert "Could not understand" in a.process_weekday_reschedule(
+        "monday", "wednesday", "2pm", "3pm", a.user[1])
+    assert "end time must be after" in a.process_weekday_reschedule(
+        "monday", "wednesday", "15:00", "14:00", a.user[1])
     assert len(temp_rows(d)) == before and not a.notifications
 
 
@@ -127,9 +134,13 @@ def test_tutor_cancelling_for_student_records_the_students_id_and_notifies_them(
 # ------------------------------------------------------------------ expired rows stop mattering
 def test_expired_requests_no_longer_block_the_slot():
     d = fresh()
-    first = db(d, BEN).process_reschedule("wednesday", "thursday", "11:00", "12:00")      # clashes with Alice's live temp 3
+    first_db = db(d, BEN)
+    first = first_db.process_weekday_reschedule(
+        "wednesday", "thursday", "11:00", "12:00", first_db.user[1])  # clashes with Alice's live temp 3
     assert "conflict with temporary appointment 3" in first, first
-    later = db(d, BEN, "2026-11-07T09:00").process_reschedule("wednesday", "thursday", "11:00", "12:00")
+    later_db = db(d, BEN, "2026-11-07T09:00")
+    later = later_db.process_weekday_reschedule(
+        "wednesday", "thursday", "11:00", "12:00", later_db.user[1])
     assert "changed to thursday Nov 12" in later, later
 
 
@@ -171,7 +182,9 @@ def test_old_csv_without_expires_at_is_migrated_and_old_rows_stay_live():
     assert temp_rows(d)[0][-1] == "expires_at" and all(len(r) == 9 for r in temp_rows(d))
     assert [r[7] for r in temp_rows(d)[1:]] == ["0", "0", "0"], "rows with no expires_at must never expire"
     # and a new request on the migrated file works
-    assert "changed to" in db(d, ALICE).process_reschedule("monday", "wednesday", "14:00", "15:00")
+    alice = db(d, ALICE)
+    assert "changed to" in alice.process_weekday_reschedule(
+        "monday", "wednesday", "14:00", "15:00", alice.user[1])
 
 
 def test_completed_flag_alone_also_ends_a_row():
