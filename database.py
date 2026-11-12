@@ -236,7 +236,8 @@ class Database:
         self.phone_num = phone_num
         if len(user_list) == 1:
             self.user = user_list[0]
-            print(f"user is: {u[PEOPLE_NAME]}")
+            print(self.user)
+            print(f"user is: {self.user[PEOPLE_NAME]}")
             return True
         elif len(user_list) > 1:
             user_str = ""
@@ -413,7 +414,10 @@ class Database:
                     print(f"canceled appointment found: {app[1]}")
                     og_app_ids.append(app[1])
                 elif self._is_active_temp(app):
-                    return_list.append([self._get_student_name(app[2]), app[3], app[4], app[5]])
+                    if self.is_tutor():
+                        return_list.append([self._get_student_name(app[2]), app[3], app[4], app[5]])
+                    else:
+                        return_list.append([app[3], app[4], app[5]])
                     og_app_ids.append(app[1])
         with open(self._path(SCHEDULE_CSV), mode='r', encoding='utf-8') as file:
             print("looking at schedule now")
@@ -423,7 +427,10 @@ class Database:
                 if not app or app[0] == "app_id":
                     continue
                 if app[0] not in og_app_ids:
-                    return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
+                    if self.is_tutor():
+                        return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
+                    else:
+                        return_list.append([app[2], app[3], app[4]])
         converted_list = self._convert_app_list_times(return_list)
         return converted_list
 
