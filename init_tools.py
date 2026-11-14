@@ -78,8 +78,8 @@ def build_tools():
         description="For a new appointment to be added, gathers the student's name, the appointment day, the start time, and end time.",
         strict=True
     )
-    add_reschedule_request_weekday_arguments = FunctionTool(
-        name="add_reschedule_request_weekday_arguments",
+    add_reschedule_request_day_arguments = FunctionTool(
+        name="add_reschedule_request_day_arguments",
         parameters={
             "type": "object",
             "properties": {
@@ -252,6 +252,6 @@ def build_tools():
     )
     """
 
-    tools = [view_app_arguments, add_student_arguments, add_app_arguments, add_reschedule_request_weekday_arguments, add_reschedule_request_month_day_arguments, 
+    tools = [view_app_arguments, add_student_arguments, add_app_arguments, add_reschedule_request_day_arguments, add_reschedule_request_month_day_arguments, 
              approve_request_arguments, cancel_appointment_arguments, cancel_reschedule_arguments, remove_appointment_arguments]
     return tools

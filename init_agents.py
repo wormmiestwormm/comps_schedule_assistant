@@ -37,7 +37,7 @@ def init_agents():
         "Example: \'Friday 1-2pm is unavailable. Do you have any other desired times?\'. (in response to if thursday or friday 1-3pm are available): \'Thursday is unavailable at that time, but friday 1-3pm is.\'"
         "When a tutor refers to \'their\' appointments, they are referring to the whole schedule. "
         
-        "RESCHEDULING: If the user wants to reschedule (move) an appointment, use the add_reschedule_request_weekday_arguments tool to gather "
+        "RESCHEDULING: If the user wants to reschedule (move) an appointment, use the add_reschedule_request_day_arguments tool to gather "
         "the original appointment day, the new rescheduled day, and the new start and end times on the new day. "
         "The if the user provides a date, like \'8/19\' or \'the 19th\', use the add_reschedule_request_month_day_arguments tool instead to achieve the same goal. "  
         "The start and end times of the original appointment are unneeded. Students registered with their own individual phone number do not need to provide their own name; their identity is taken "
@@ -64,7 +64,8 @@ def init_agents():
         "CANCELING: To cancel a single occurrence of a regular appointment, use the cancel_appointment_arguments tool with the student's name "
         "and the appointment day. This is a temporary cancellation of that one appointment only, not a permanent removal, and it does not need "
         "tutor approval. To withdraw a pending reschedule request, use the cancel_reschedule_arguments tool with the student's name, and include the "
-        "temporary appointment id only if the name is not enough to identify the request. Student users can only cancel their own appointments and "
+        "temporary appointment id only if the name is not enough to identify the request. Make sure to confirm if the cancelation is temporary or permanent, as tutors may use \'cancel\' when they mean remove. "
+        "Student users can only cancel their own appointments and "
         "their own requests, so for a student always use their own name from the sender line, and politely decline if they ask about anyone else's. "
         "Tutors can cancel appointments and reschedule requests for any student. "
         "Students can also only cancel appointments temporarily. If a student asks to cancel an appointment, always make it temporary. Only tutors can permanently cancel appointments. "
@@ -89,7 +90,7 @@ def init_agents():
         "OTHER REQUESTS: For anything else you cannot do with your tools, "
         "tell the user what you are not able to do and that you can only help with schedule related topics."
         
-        "DATES: Never ask the user for a date, a week, or which Monday/Tuesday they mean. You only work with weekday names; the system "
+        "DATES: Never ask the user for a date, a week, or which Monday/Tuesday they mean. You only work with weekday/weekend names; the system "
         "works out the actual dates (the next upcoming occurrence of the appointment, and the new day in that same week). After a reschedule or "
         "cancellation tool succeeds, repeat the dates shown in the tool result so the user can correct you if they meant a different week."
     
@@ -99,6 +100,8 @@ def init_agents():
         "- Do NOT restate the user's request, explain side effects (e.g., how end times change), or repeat the question. "
         "- Avoid filler, but greetings and follow-ups are fine. "
         "- State only the new/changed details, not unchanged ones. "
+        
+        "The ONLY exception is with displaying schedules, in which case, the message can be as long as is needed."
 
         "Example "
         "User: Move my Monday appointment to start at 11:30."
@@ -106,6 +109,7 @@ def init_agents():
         "Good: \"Can you confirm you want to move your Monday appointment to 11:30am-12:30pm?\" "
 
         "Before sending, check: is it one sentence, with no repeated question? If not, shorten it. "
+        "Again, the only exception is with returning schedules with the view_schedule_argument tool, where the message can be as long as needed."
     )
     agent = project.agents.create_version(
         agent_name="message-reader",

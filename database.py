@@ -272,8 +272,7 @@ class Database:
 
             # Prefer a complete name so a first-name match cannot select a different student.
             for s in reader:
-                if (len(s) <= PEOPLE_ROLE
-                        or s[PEOPLE_ROLE].strip().lower() != "student"):
+                if (len(s) <= PEOPLE_ROLE or s[PEOPLE_ROLE].strip().lower() != "student"):
                     continue
                 candidate_name = " ".join(s[PEOPLE_NAME].casefold().split())
                 if candidate_name == normalized_name:
@@ -282,10 +281,13 @@ class Database:
                     return True
                 if normalized_name in candidate_name:
                     partial_matches.append(s)
-        if partial_matches:
+        if len(partial_matches) == 1:
             self.student = partial_matches[0]
             print(f"student found: {self.student}")
             return True
+        else:
+            print("multiple students with name found")
+            return False
         print(f"student {name} not found")
         return False
 
@@ -648,7 +650,7 @@ class Database:
             orig_date, new_day, new_date, expires_at = self._resolve_month_day_reschedule(
                 month_day, new_end)
         except ValueError:
-            return ("Could not understand that day or time. Days must be weekday names and times must be "
+            return ("Could not understand that day or time. Days must be day of the week names and times must be "
                     "HH:MM. Please clarify with the user.")
     
         df = pd.read_csv(self._path(TEMP_APPS_CSV), dtype=str)

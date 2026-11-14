@@ -26,7 +26,7 @@ TUTOR_ONLY_TOOLS = {
 STUDENT_SELF_ONLY_TOOLS = {
     "cancel_appointment_arguments",
     "cancel_reschedule_arguments",
-    "add_reschedule_request_weekday_arguments",
+    "add_reschedule_request_day_arguments",
     "add_reschedule_request_month_day_arguments",
 }
 
@@ -35,7 +35,7 @@ TOOL_METHODS = {
     "view_app_arguments": "process_view",
     "add_student_arguments": "add_new_student",
     "add_appointment_arguments": "add_new_app",
-    "add_reschedule_request_weekday_arguments": "process_weekday_reschedule",
+    "add_reschedule_request_day_arguments": "process_weekday_reschedule",
     "add_reschedule_request_month_day_arguments": "process_month_day_reschedule",
     "approve_request_arguments": "approve_appointment",
     "cancel_appointment_arguments": "cancel_appointment",
