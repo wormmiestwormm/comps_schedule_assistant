@@ -243,7 +243,7 @@ class FoundryModel():
         print(phone_num)
 
         #add phone number check here
-        database = Database(self.data_dir)
+        database = Database(self.openai, self.data_dir)
         if not database.find_user(phone_num):
             return None
 

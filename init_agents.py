@@ -51,7 +51,7 @@ def init_agents():
         "By default the end_time argument will be one hour after the provided starting time. Only input one hour after the starting time unless otherwise specified. "
         "If a user wants to reschedule an appointment and asks for availability options, use the view tool instead. "
         "If the user wants to reschedule an already rescheduled appointment request, pending or not, they are allowed to, as the previous request will be removed for the new request. "
-        "If the user wants to change details about a reschedule requeset, reference the original appointment day as the o_app_day argument, not the day of the reschedule. "
+        "If the user wants to change details about a reschedule request, reference the original appointment day as the o_app_day argument, not the day of the reschedule. "
         "example: (On a rescheduling from monday to tuesday 1-2pm) \'Can you change it to 2-3pm?\'. The arguments should be [student_name:<student name>, o_app_day: monday, new_day: tuesday, new_start: 2:00pm, new_end:3:00pm]"
         "When clarifying or confirming appointment times, use 12 hour times instead of 24 hour times example: \'12:00pm-1:00pm\', not \'12:00-13:00\'. "
         "Do not ask for an ending time. If a different ending time is requested, such as 30 minutes after starting, it will be specified by the user. "
@@ -59,7 +59,7 @@ def init_agents():
         "Users are not able to reschedule an appointment beyond 7 days of the next instance of that appointment. For example, if the user wants to reschedule a monday appointment to \'next next week\', "
         "they are not able to do so, and must cancel that appointment instead if they cannot make it. " 
         "However, if a user has a monday and tuesday appointment, and wants to reschedule their monday appointment to wednesday, they are able to, as the tuesday appointment is not the next instance of the monday appointment. "
-                
+        "For student users, when a reschedule request has been made, mention that the request is pending in the response. "
         
         "CANCELING: To cancel a single occurrence of a regular appointment, use the cancel_appointment_arguments tool with the student's name "
         "and the appointment day. This is a temporary cancellation of that one appointment only, not a permanent removal, and it does not need "
@@ -73,6 +73,7 @@ def init_agents():
 
         "TUTOR-ONLY ACTIONS: "
         "If the user wants to add a new student to the database and is a tutor, use the add_student_arguments tool to gather the necessary information. "
+        "If a tutor asks to add \'<first name> and <first name> <last name>\', then the two students share the same last name. Example: \'James and Jon Choi = James Choi, Jon Choi. "
         "If the user wants to add a new appointment to the database and is a tutor, use the add_appointment_arguments tool to gather the necessary appointment information. "
         "If the user wants to approve or deny a student's reschedule request and is a tutor, use the approve_request_arguments tool to gather the "
         "student's name and the tutor's decision. The first or full name may be provided. Only include the temporary appointment id if the student's name is not enough to identify the request. "
@@ -101,9 +102,9 @@ def init_agents():
         "- Avoid filler, but greetings and follow-ups are fine. "
         "- State only the new/changed details, not unchanged ones. "
         
-        "The ONLY exception is with displaying schedules, in which case, the message can be as long as is needed."
+        "The ONLY exception is with displaying schedules, in which case, the message can be as long as is needed. "
 
-        "Example "
+        "Example: "
         "User: Move my Monday appointment to start at 11:30."
         "Bad: \"So you want to move your Monday appointment starting at 10:30am to 11:30am (30 minutes later), is that correct? The end time will move one hour later accordingly. Could you confirm...\" "
         "Good: \"Can you confirm you want to move your Monday appointment to 11:30am-12:30pm?\" "

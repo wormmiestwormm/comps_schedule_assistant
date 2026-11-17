@@ -5,6 +5,8 @@ import threading
 import pandas as pd
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from azure.ai.projects import AIProjectClient
+from azure.identity import DefaultAzureCredential
 
 PEOPLE_CSV = "mock_people_database.csv"
 SCHEDULE_CSV = "mock_schedule.csv"
@@ -56,9 +58,10 @@ PEOPLE_NUM_COLS = 5
 
 
 class Database:
-    def __init__(self, data_dir=".", clock=None):
+    def __init__(self, openai, data_dir=".", clock=None):
         # data_dir lets tests point at a temp copy of the CSVs instead of
         # relying on the process working directory.
+        self.openai = openai
         self.data_dir = data_dir
         self.phone_num = None
         self.user = None
@@ -885,11 +888,16 @@ class Database:
             convo_id = existing_people.iloc[0, PEOPLE_CONVO]
             if pd.notna(convo_id):
                 new_student[PEOPLE_CONVO] = convo_id
+        else:
+            new_student[PEOPLE_CONVO] = self.new_conversation()
         _append_csv_row(self._path(PEOPLE_CSV), new_student)
         if existing_people.empty:
             self._queue(new_student, f"Hello {name}'s parents! I am your tutor's virtual scheduling assistant! I can help with viewing and rescheduling your appointments for your tutor. If you want to reschedule any appointment, just text me and I'll get it done!")
         return f"New student {name} added."
 
+    def new_conversation(self):
+        return self.openai.conversations.create().id
+    
     #Add new appointment to database
     @_locked
     def add_new_app(self, student_name, day, start_time, end_time):
