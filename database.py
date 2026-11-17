@@ -71,8 +71,10 @@ class Database:
         self.notifications = [] #meant for sending text notifications to multiple people
         self._clock = clock     # callable returning the current local datetime; tests inject a fixed one
 
+
     def _path(self, filename):
         return os.path.join(self.data_dir, filename)
+
 
     #------------------------Time, dates and expiry--------------------------------
     def now(self):
@@ -84,18 +86,22 @@ class Database:
         except ZoneInfoNotFoundError:
             return datetime.now()
 
+
     @staticmethod
     def _parse_time(t):
         return datetime.strptime(t, "%H:%M").time()      # ValueError on anything but HH:MM
+
 
     @staticmethod
     def _weekday_index(day):
         return WEEKDAYS.index(str(day).strip().lower())  # ValueError on anything but a weekday name
 
+
     @staticmethod
     def _label(day, d):
         """'monday Nov 2': a weekday name together with the concrete date it refers to."""
         return f"{day} {d:%b} {d.day}"
+
 
     def _next_occurrence_date(self, day, end):
         """Date of the next occurrence of a weekly slot (day, ending at `end`) that hasn't finished yet."""
@@ -104,6 +110,7 @@ class Database:
             d = (now + timedelta(days=offset)).date()
             if d.weekday() == target and datetime.combine(d, end_t) > now:
                 return d
+
 
     def _resolve_reschedule(self, new_day, new_end):
         """
@@ -166,9 +173,11 @@ class Database:
                 print(f"WARNING: temp row {app[0]} has an unreadable expires_at {expires!r}; it will never expire. Fix it in the CSV.")
             return True
 
+
     @staticmethod
     def _is_cancel_row(app):
         return len(app) > 3 and app[3].strip().lower() in CANCEL_MARKERS
+
 
     @_locked
     def _ensure_temp_schema(self):
@@ -184,6 +193,7 @@ class Database:
                 r.extend([""] * (len(rows[0]) - len(r)))
         with open(path, mode='w', encoding='utf-8', newline='') as file:
             csv.writer(file).writerows(rows)
+
 
     @_locked
     def sweep_expired(self):
@@ -202,10 +212,12 @@ class Database:
             df.to_csv(path, index=False)
         return int(expired.sum())
 
+
     #------------------------Who is the sender-------------------------------------
     def is_tutor(self):
         return (self.user is not None and len(self.user) > PEOPLE_ROLE
                 and self.user[PEOPLE_ROLE].strip().lower() == "tutor")
+
 
     def sender_context(self):
         """One-line sender description that is prepended to each user message for the agent."""
@@ -215,12 +227,14 @@ class Database:
         role = self.user[PEOPLE_ROLE].strip().lower() if len(self.user) > PEOPLE_ROLE else "unknown"
         return f"[Sender: {name}, role: {role}]"
 
+
     @staticmethod
     def _next_id(df):
         # max existing id (first column) + 1. Unlike row-count based ids this
         # never skips values or collides with existing rows.
         ids = pd.to_numeric(df.iloc[:, 0], errors="coerce").dropna()
         return 0 if ids.empty else int(ids.max()) + 1
+
 
     #------------------------Getters and Setters-----------------------------------
     #find and set current user from database
@@ -252,6 +266,7 @@ class Database:
         print(f"user {phone_num} not found")
         return False
 
+
     #the (single) tutor's row from the people CSV, or None if there isn't one
     def get_tutor(self):
         with open(self._path(PEOPLE_CSV), mode='r', encoding='utf-8') as file:
@@ -259,6 +274,7 @@ class Database:
                 if len(p) > PEOPLE_ROLE and p[PEOPLE_ROLE].strip().lower() == "tutor":
                     return p
         return None
+
 
     #find student in database by name (for when a tutor needs to reference a specific student).
     @_locked
@@ -294,6 +310,7 @@ class Database:
         print(f"student {name} not found")
         return False
 
+
     #verify that original appointment exists (the sender's own by default, or a given student's)
     def _find_og_app(self, ap_day, student_id=None):
         sid = str(student_id if student_id is not None else self.user[0])
@@ -306,6 +323,7 @@ class Database:
                     return True
         print(f"original appointment on {ap_day} not found")
         return False
+
 
     #find the selected student's appointment by id. Ids arrive from the model as ints
     #but are strings in the CSV, so compare as strings.
@@ -320,6 +338,7 @@ class Database:
         print(f"original appointment {ap_id} not found")
         return False
 
+
     #verify that temporary appointment exists (and, if student_id is given, that it belongs to that student)
     def _find_temp_app(self, temp_id, student_id=None):
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
@@ -332,10 +351,12 @@ class Database:
         print(f"temporary appointment {temp_id} not found")
         return False
 
+
     #defence in depth: foundry_module.dispatch already blocks this, but the database layer should
     #never let a student act on somebody else's records even if it is called directly.
     def _acting_on_other_student(self):
         return (not self.is_tutor()) and self.student is not None and self.student[PEOPLE_PHONE] != self.user[PEOPLE_PHONE]
+
 
     #all temporary appointments belonging to the currently selected student
     def _find_student_temp_apps(self):
@@ -347,6 +368,7 @@ class Database:
                     found.append(app)
         # first row may be the header, which never matches a student id
         return found
+
 
     #Set conversation id if none exists already
     @_locked
@@ -380,9 +402,11 @@ class Database:
         """An approved, unexpired reschedule (cancellation rows are handled by _is_active_cancel)."""
         return len(app) > 7 and str(app[6]) == "1" and not self._is_cancel_row(app) and self._is_live(app)
 
+
     def _is_active_cancel(self, app):
         """An unexpired cancellation of one occurrence of a standing appointment."""
         return len(app) > 7 and str(app[6]) == "1" and self._is_cancel_row(app) and self._is_live(app)
+
 
     @_locked
     def process_view(self, specificity=1, student_name=None):
@@ -483,6 +507,7 @@ class Database:
                     return_list.append([self._get_student_name(app[1]), app[2], app[3], app[4]])
         converted_list = self._convert_app_list_times(return_list)
         return converted_list
+    
     
     #returns app or temp app for user
     def return_shared_app_list(self):
@@ -588,7 +613,6 @@ class Database:
         return available_slots
                     
         
-
     #--------------------------Reschedule Process-----------------------------
     #check for conflicts with standard schedule AND any existing temp appointments
     @_locked
@@ -719,6 +743,7 @@ class Database:
         when = f"{self._label(new_day, new_date)}, {new_date:%Y}" if new_date else new_day
         return f"Appointment for {self.og_app[0]} changed to {when}, {ap_start}-{ap_end}."
     
+    
     @_locked
     def append_temp_cancel(self):
         self._ensure_temp_schema()
@@ -734,6 +759,7 @@ class Database:
         _append_csv_row(self._path(TEMP_APPS_CSV), new_temp_app)
         return occurrence
 
+
     def _is_already_canceled(self, app_id):
         with open(self._path(TEMP_APPS_CSV), mode='r', encoding='utf-8') as file:
             reader = csv.reader(file)
@@ -741,6 +767,7 @@ class Database:
                 if self._is_active_cancel(app) and app[1] == str(app_id):
                     return True
         return False
+
 
     @_locked
     def cancel_appointment(self, student_name, day):
@@ -895,8 +922,10 @@ class Database:
             self._queue(new_student, f"Hello {name}'s parents! I am your tutor's virtual scheduling assistant! I can help with viewing and rescheduling your appointments for your tutor. If you want to reschedule any appointment, just text me and I'll get it done!")
         return f"New student {name} added."
 
+
     def new_conversation(self):
         return self.openai.conversations.create().id
+    
     
     #Add new appointment to database
     @_locked
@@ -915,11 +944,13 @@ class Database:
         ap_start, ap_end = self.convert_24_to_12h(start_time, end_time)
         return f"Appointment for {student_name} on {day}, {ap_start}-{ap_end} added."
 
+
     #convert 24 hour time to am/pm time for the azure agent.
     def convert_24_to_12h(self, start_str, end_str):
         obj_start = datetime.strptime(start_str, "%H:%M")
         obj_end = datetime.strptime(end_str, "%H:%M")
         return obj_start.strftime("%I:%M %p"), obj_end.strftime("%I:%M %p")
+
 
     #-------------------------------------Text Notifications------------------------------------------------------
     #Queue a text for `recipient` (a people-CSV row). Called by the tool methods ONLY after their write
@@ -937,6 +968,7 @@ class Database:
             text
         ))
         return True
+
 
     #who needs to hear about an action the sender took on self.student
     def _other_party(self):
