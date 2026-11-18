@@ -225,7 +225,8 @@ class Database:
             return None
         name = " ".join(str(self.user[PEOPLE_NAME]).replace("[", "").replace("]", "").split())
         role = self.user[PEOPLE_ROLE].strip().lower() if len(self.user) > PEOPLE_ROLE else "unknown"
-        return f"[Sender: {name}, role: {role}]"
+        time = self.now().strftime("%A, %B %d, %Y at %I:%M %p")
+        return f"[Sender: {name}, role: {role}, time: {time}]"
 
 
     @staticmethod
@@ -392,7 +393,10 @@ class Database:
     def _convert_app_list_times(self, app_list):
         for app in app_list:
             print(app)
-            start_index, end_index = 2, 3
+            if len(app_list[0]) == 3:
+                start_index, end_index = 1, 2
+            else:
+                start_index, end_index = 2, 3
             app[start_index], app[end_index] = self.convert_24_to_12h(app[start_index], app[end_index])
             print(f"{app[start_index]}, {app[end_index]}")
         return app_list
