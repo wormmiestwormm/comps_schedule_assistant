@@ -3,9 +3,9 @@ from flask import Flask, request, jsonify
 from foundry_module import FoundryModel
 import requests, base64
 from dotenv import load_dotenv
-
 import os
 load_dotenv()
+
 class SinchModule():
     def __init__(self):
         load_dotenv()
@@ -39,12 +39,14 @@ class SinchModule():
         
         return jsonify({"status": "ok"}), 200
     
+    
     def main(self, text, sender_identity):
         return_message = self.foundry_module.read_message(text, sender_identity)
         if not return_message:
             return None
         self.send_text(return_message, sender_identity)
-        
+    
+    
     def send_text(self, return_message, sender_identity):
         sender_identity = "+" + str(sender_identity)
         return_message = str(return_message)
@@ -80,13 +82,10 @@ class SinchModule():
         print("SEND BODY:", response.text)
         return response.ok   #FoundryModel uses this to log notification texts that failed to send
         
+        
 app = Flask(__name__)
 module = SinchModule()
 app.add_url_rule("/webhook", "webhook", module.webhook, methods=["POST"])
 if __name__ == "__main__":
     module = SinchModule()
     app.run(host="0.0.0.0", port=5000)
-    #module.main("what is the date for that appointment exactly?", "14242120987")
-    #print("hello!")
-    
-    #reschedule 1 14:00 15:00
