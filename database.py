@@ -425,6 +425,8 @@ class Database:
             print("student's schedule view")
             if not self.find_student(student_name):
                 return f"student \'{student_name}\' not found in database."
+            if self.student[PEOPLE_PHONE] != self.user[PEOPLE_PHONE] and not self.is_tutor():
+                return "not allowed to view student schedules without same phone number."
             return self.return_indie_app_list(self.student)
         elif specificity == 3:
             print("shared phone number schedule view")
