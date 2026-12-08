@@ -1,0 +1,209 @@
+[
+  {
+    "id": "notify_reschedule_to_tutor",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13105551111",
+    "turns": [
+      {
+        "user": "Please move my Monday appointment to Wednesday from 2pm to 3pm",
+        "expect_tool": "add_reschedule_request_arguments",
+        "expect_notify": [
+          {
+            "to": "Jim",
+            "contains": [
+              "Alice",
+              "monday",
+              "wednesday",
+              "request #"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "notify_approval_to_student",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13104069080",
+    "turns": [
+      {
+        "user": "Approve Alice's reschedule request",
+        "expect_tool": "approve_request_arguments",
+        "expect_notify": [
+          {
+            "to": "Alice Nguyen",
+            "contains": [
+              "approved",
+              "#3"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "notify_denial_to_student",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13104069080",
+    "turns": [
+      {
+        "user": "Deny Alice's reschedule request",
+        "expect_tool": "approve_request_arguments",
+        "expect_notify": [
+          {
+            "to": "Alice Nguyen",
+            "contains": [
+              "denied",
+              "#3"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "notify_student_cancel_to_tutor",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13105551111",
+    "turns": [
+      {
+        "user": "Please cancel my Monday appointment",
+        "expect_tool": "cancel_appointment_arguments",
+        "expect_notify": [
+          {
+            "to": "Jim",
+            "contains": [
+              "Alice",
+              "canceled",
+              "monday"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "notify_tutor_cancel_to_student",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13104069080",
+    "turns": [
+      {
+        "user": "Cancel Ben's Wednesday appointment",
+        "expect_tool": "cancel_appointment_arguments",
+        "expect_notify": [
+          {
+            "to": "Ben Carter",
+            "contains": [
+              "Your tutor canceled",
+              "wednesday"
+            ]
+          }
+        ]
+      }
+    ],
+    "note": "Wording must read correctly to the STUDENT when the tutor is the one acting."
+  },
+  {
+    "id": "notify_student_cancels_request_to_tutor",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13105551111",
+    "turns": [
+      {
+        "user": "Never mind, cancel my reschedule request",
+        "expect_tool": "cancel_reschedule_arguments",
+        "expect_notify": [
+          {
+            "to": "Jim",
+            "contains": [
+              "Alice",
+              "#3"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "notify_tutor_cancels_request_to_student",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13104069080",
+    "turns": [
+      {
+        "user": "Cancel Alice's reschedule request",
+        "expect_tool": "cancel_reschedule_arguments",
+        "expect_notify": [
+          {
+            "to": "Alice Nguyen",
+            "contains": [
+              "Your tutor canceled",
+              "#3"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "notify_remove_to_student",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13104069080",
+    "turns": [
+      {
+        "user": "Permanently remove Ben's Wednesday appointment from the schedule",
+        "expect_tool": "remove_appointment_arguments",
+        "expect_notify": [
+          {
+            "to": "Ben Carter",
+            "contains": [
+              "no longer",
+              "wednesday"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "failed_action_notifies_nobody",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13105551111",
+    "turns": [
+      {
+        "user": "Move my Tuesday appointment to Wednesday from 2pm to 3pm",
+        "expect_notify": []
+      }
+    ],
+    "note": "Alice has no Tuesday appointment, so the tool fails (or the agent asks) and NOBODY may be texted."
+  },
+  {
+    "id": "student_denied_action_notifies_nobody",
+    "tags": [
+      "notifications"
+    ],
+    "user_phone": "13105551111",
+    "turns": [
+      {
+        "user": "Approve my reschedule request",
+        "expect_notify": []
+      }
+    ]
+  }
+]

@@ -1,4 +1,4 @@
 .env
 __pycache__
-eval
 interview_records
+eval/results
