@@ -1,0 +1,79 @@
+Parent Scenarios
+    Scenario P1: Check the Weekly Schedule
+    Participant instructions:
+    Imagine you want to plan your family's week and can't remember when your child's tutoring lessons are scheduled. Find out when the lessons are happening this week.
+
+    Scenario P2: Reschedule Because of a Conflict
+    Participant instructions:
+    You've just found out that your child has soccer practice on Tuesday from 4:00 to 5:00 PM, so they can no longer attend that day's tutoring lesson. Reschedule the lesson.
+    
+    Scenario P3: Respond to a denied Reschedule
+    Researcher setup: The chatbot sends a message explaining that the tutor denied the reschedule request
+    You will have just received a message saying that the tutor denied the appointment’s reschedule on your selected time. You still want your child to have the lesson this week. Respond to the message and work out what to do next.
+    
+    Scenario P4: Repeatedly Request Unavailable Times
+    Participant instructions:
+    You'd like your child to have their tutoring lesson on Wednesday from 4:00 to 5:00 PM. Try to arrange the lesson for that time.
+    
+    Scenario P4.1:
+    Turns out, that time is taken. Keep trying to have a lesson this week.
+    
+    Scenario P4.2:
+    Turns out, your tutor has a doctor’s appointment on Thursday, and has to cancel the class. Try to have that rescheduled.
+    
+    Scenario P5: View schedule for sibling (shared name) 
+    Researcher setup: Set up student “Ben [last name]” in database with a shared phone number (Ben shares a first name with Ben Carter in the database)
+    Participant instructions:
+    You have another other child, Ben [last name], who is now taking lessons with your tutor. You have set up a class with the tutor, but forgot when it is. Try to check when Ben’s class is.
+
+    Scenario P6: Reschedule around a conflict for sibling
+    Participant instructions:
+    Ben is sick, and can’t go to school for the next week, let alone have a tutor session. Try to cancel his class.
+
+Tutor Scenarios
+    Scenario T1: Check Today's Schedule
+    Participant instructions:
+    You've started your workday and want to remind yourself which students you're teaching today. Use the chatbot to find out your schedule for today.
+    
+    Scenario T2: Check the Weekly Schedule
+    Participant instructions:
+    You're planning your work for the coming week and want to see all your tutoring lessons in one place. Find the information you need.
+    
+    Scenario T3: Find a Specific Student's Appointment
+    Participant instructions:
+    A parent has asked you about their child's next lesson. You need to check when Ben Carter is scheduled to have tutoring. Find the relevant appointment information.
+    
+    Scenario T4: Add a New Student and Schedule a Lesson
+    Participant instructions:
+    You've just agreed to tutor a new student, Carol Choi. Their parent's phone number is 222-333-4444.
+    You've agreed to hold lessons every Thursday from 4:00 to 5:00 PM. You need to set this up with the program’s schedule.
+    
+    Scenario T4.1: Add a New Student and Schedule a Lesson
+    Participant instructions:
+    You've just agreed to tutor 2 new siblings, Daniel and Holly Wong. Their parent's phone number is 333-444-5555. Add them to the student list. Create one class for the students when you want to have them.
+    
+    Scenario T5: Reschedule a Lesson Because of a Conflict
+    Participant instructions:
+    You've discovered that you have a personal appointment at the same time as Carol Choi's Wednesday tutoring lesson. You've already spoken with his parent and agreed to move the lesson to Thursday from 1:00 to 2:00 PM.
+    Update the schedule to reflect this agreement.
+    
+    Scenario T6: Approve/Deny a Parent's Request
+    Researcher setup: The chatbot receives a rescheduling request from Sarah Park and Ben carter. Other times are available.
+    Participant instructions:
+    In a few moments, you will get a notification about Sarah Park’s parents wanting to reschedule their appointment to a different time. Approve this request
+    You will get another notification about Ben Carter’s parents wanting to reschedule their appointment. However, their rescheduled time conflicts with a personal commitment you have outside of tutoring. Deny this request. 
+    After talking with the parent, You have agreed to just cancel the appointment for now.
+    
+    Scenario T7: Approve and deny (siblings)
+    Researcher setup: The chatbot receives a rescheduling request from Daniel and Holly Wong. Daniels will be set to 5AM
+    Participant instructions:
+    The parents of Daniel and Holly Wong will have sent two more reschedule requests for different times. Approve or deny their requests based on your preferences.
+    
+    Scenario T8: Approve/deny shared name
+    Researcher setup: Create Sarah Hess, sharing the same name with Sarah Park, and an appointment.
+    Participant instructions:
+    Sarah Hess will have sent another rescheduling request. Approve or deny like the others.
+    
+    Scenario T9: Remove appointment permanently
+    Participant instructions:
+    Carol Choi has stopped taking lessons with you for a school semester, but will return in the winter. Remove all of her future appointments for the time being.
