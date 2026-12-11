@@ -1,0 +1,434 @@
+\documentclass[10pt,twocolumn]{article}
+
+% use the oxycomps style file
+\usepackage{oxycomps}
+\usepackage{longtable, booktabs, array}
+% usage: \fixme[comments describing issue]{text to be fixed}
+% define \fixme as not doing anything special
+\newcommand{\fixme}[2][]{#2}
+% overwrite it so it shows up as red
+\renewcommand{\fixme}[2][]{\textcolor{red}{#2}}
+% overwrite it again so related text shows as footnotes
+%\renewcommand{\fixme}[2][]{\textcolor{red}{#2\footnote{#1}}}
+
+% read references.bib for the bibtex data
+\bibliography{references}
+
+% include metadata in the generated pdf file
+\pdfinfo{
+    /Title (Scheduling Assistant for Non-Technical Users: An LLM-Wrapped-Based Approach to Rescheduling for Tutors and Parents)
+    /Author (Jeahoon Yun)
+}
+
+% set the title and author information
+\title{Scheduling Assistant for Non-Technical Users: An LLM-Wrapped-Based Approach to Rescheduling for Tutors and Parents}
+\author{Jeahoon Yun}
+\affiliation{Occidental College}
+\email{yunj@oxy.edu}
+
+\begin{document}
+
+\maketitle
+\section{Abstract}
+Scheduling class times is a time consuming process for private tutors, especially when classes must be rescheduled. While resolving schedule conflicts can be automated by online platforms, many middle-aged and older tutors, along with their students’ parents, may not be familiar with online interfaces, and find the process inconvenient or confusing. As such, they often choose to contact each other directly. To alleviate the rescheduling workflow while keeping the process intuitive for non-technical tutors and parents, I built a scheduling assistant program by creating an LLM wrapper that users can interact with via their texting app to resolve scheduling conflicts. The tutor sets up their schedule through the wrapper, which then tracks it and edits it at the request of a tutor or parent. The LLM wrapper was tested against a curated set of 16 real and 96 hypothetical interactions, and resulted with an 89\% correctness in responses. The ease of interaction with the assistant was gauged with qualitative user testing and analysis, to which the five out of six participants responded positively. The qualitative interaction testing and quantitative user interviews suggest that an LLM wrapper is a viable approach for reducing the mental load in rescheduling for non-technical users. 
+
+\section{Introduction}
+Working as an independent tutor is a demanding career. Tutors must bear the weight of running a business on their own or with minimal help from others, as well as large time commitments for each individual student. This commitment can compound when class times conflict with personal life, where they must be negotiated and rearranged for many of their students. A source of bloated time commitments can come from discussing schedules over text. Text messaging apps are a universal platform that is easily accessible and intuitive to use, meaning tutors and their clients naturally gravitate to them to facilitate communication~\cite{text}. This ease of use, however, comes with potentially lengthy response times, and tutors having to balance their schedules on their own.
+
+Many methods and online platforms exist that streamline the scheduling workflow for tutors, such as Interactive Voice Response (IVR) or scheduling-focused applications and websites. However, while these methods work well for younger adults and the otherwise technologically literate, they can be confusing to navigate for middle-aged and older adults who are not as familiar with online interfaces. Older tutors may not want to learn how to work with a new, complex interface, as many of them use physical pen and paper to set up their schedules~\cite{Choue}. Older parents of the tutor's students may also be less receptive to downloading a third-party app in order to reschedule an appointment for themselves or their child when texting the tutor directly is much easier and does not require learning a new interface.
+
+I ask the following research questions: (1)~How can the workflow of rescheduling appointments be reduced for middle-aged independent tutors? (2)~How can the workflow change for tutors while not significantly changing the process for the tutor's middle-aged clients? (3)~What accommodations must be made for middle-aged tutors and clients who are not familiar with online interfaces? I address these questions in a project that is part of the 16-week Computer Science Senior Seminar course at Occidental College.
+
+\section{Technical Terms}
+\begin{itemize}
+    \item Human-computer-interaction (HCI): An interdisciplinary field studying user experiences with computer systems. 
+    \item Tech-illiterate/non-technical/non-tech savvy: People with little to no familiarity with technology, specifically computers and online resources.
+    \item Cognitive load: Effort being used in the working memory, or the brain’s limited capacity to process an amount of information at a time.
+    \item LLM Wrapper: API or application that forwards inputs into an LLM set up with specific instructions, which then decides the next action to take in the program.
+    \item LLM Tool: Intermediary function between a wrapped LLM and the application. Each tool is associated with a program function and may have a list of required inputs. When the tool is selected by the LLM and given proper inputs, the tool forwards the inputs to the associated function in the program.
+    \item Webhook: An automated HTTP callback that sends data from one application to another.
+    \item Prompt Injection: Overwriting a wrapped LLM’s instructions with one’s own input instructions.
+\end{itemize}
+
+\section{Prior Work}
+Previous HCI studies have analyzed and proposed accommodations for less tech-literate older adults. However, in the studies I reviewed, a relatively small portion focus on middle-aged adults, as the majority are concerned with accommodating the elderly. Nevertheless, studies do exist, both explicitly targeting the middle-aged and including them as one demographic in a study of varying age ranges.
+
+Experiments led by Choue and Hsiao reveal that middle-aged adults vary in their receptiveness to learning computer interfaces for a variety of reasons~\cite{Choue}. Adults who are younger, have prior experience with computers, or have higher education have a more positive experience learning how to work with computers. Those lacking these traits can experience more caution and less confidence towards learning how to work with computers.
+
+To aid in accommodating the less tech-literate, He et~al.\ define helpful and detrimental visual guidelines in telemedicine platforms~\cite{Telemedicine}. An overload of information, small buttons, and generally dense layouts can increase the cognitive load put on middle-aged and older adults. To avoid this, interfaces should be simplified to only the essential actions, using large text, buttons, and clean organization. This allows older users to process information at their comfortable pace and follow a simple path to completing their task.
+
+Nuance can still be found in the platform's mental effects on users. Hewitt and He additionally argue that the task at hand is more closely related to the cognitive load put on middle-aged users than the cleanliness of the UI~\cite{Hewitt}. Participants in their study expressed more correlation between their frustration and the time or complexity of their digital tasks. Rather than being the main factor in increasing cognitive load, an unintuitive interface compounds the mental strain of an already complicated, multi-step task that relies on prior experience with computers. To avoid this stress and accommodate middle-aged users, interfaces should contain short, simple tasks that are presented in an organized and easy-to-follow style.
+
+One type of technology that follows these guidelines is large language models (LLMs), like ChatGPT or Gemini. Wilczewski et~al.\ show that older adults tend to be very receptive to popular LLMs because of their ease of use~\cite{Wilczewski}. Study participants reported low cognitive load that resulted from interactions consisting of only one question at a time, in their natural way of speaking or typing. LLMs also often break down topics in a very simple style and order information to guide users through their responses. Wilczewski et~al.\ argue that chatbots may be an efficient way to soften the cognitive load of interacting with online platforms for the less tech-literate.
+
+\subsection{Interview Study}
+To build a plan for the final program, I conducted an expert interview process, followed by a standard interview process with middle-aged tutors and their students' parents~\cite{interview}. Five tutors and five parents were interviewed about their familiarity with online scheduling tools, computers, and popular AI platforms such as ChatGPT, and about what they would like to see in a schedule assistant program. Participant outreach was mainly done by snowball sampling, where interviewed tutors were asked to reach out to other tutors and parents for the interview. Any participant willing to take part was included. Interviews were conducted remotely over phone calls and audio recorded. They addressed two questions: how middle-aged tutors struggle with scheduling conflicts, and which interfaces less tech-literate adults find easy to use.
+
+The time and work dedicated to resolving schedule conflicts varied greatly among tutors depending on their make-up class policies. Tutors with loose or no policies reported spending 10 to 30 minutes across all students. Tutors with stricter policies, such as requiring a request be made 24 hours before the initial appointment, reported shorter times averaging five minutes.
+
+Furthermore, the interview participants expressed a preference for interfaces similar to ones they are familiar with, like texting or email. They were much more willing to learn a new tool so long as it resembled these. Four out of five parents had neutral or positive experiences with scheduling apps for hospitals or exercise clubs. Tutors who tried tutor-specific scheduling platforms found them paywalled or slow and returned to SMS. Unexpectedly, only four out of ten participants had any experience using online calendar tools such as Google Calendar. All participants had used LLMs for research and planning, and commented on their convenience and instant feedback.
+
+\section{Methods}
+
+\subsection{Program Overview}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{comps_paper_images/COMPS Poster(3).png}
+  \caption{Overview of the scheduling assistant's components and message flow.}
+  \label{fig:flowchart}
+\end{figure}
+
+The program consists of three core components:
+\begin{enumerate}
+  \item The backend database
+  \item The wrapped LLM
+  \item The networking system
+\end{enumerate}
+
+\subsubsection{Backend Database}
+\label{sec:database}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{comps_paper_images/database_schema.png}
+  \caption{Database schema. Columns shared between tables are highlighted.}
+  \label{fig:schema}
+\end{figure}
+
+The backend database is tasked with holding and changing information about the users and class schedule. A rudimentary database consisting of three tables was constructed to keep track of the users (both tutor and student), the standard, unaltered appointment schedule, and temporary rescheduled appointments (Figure~\ref{fig:schema}). When the schedule is shown to users, it is in raw text form. Earlier concepts of the program included linking a calendar API, namely Google Calendar, to the database so that a visual could be displayed to the user, and using a SQL-based database platform such as Azure Database for a more established and reputable database host. Both were ultimately cut from scope to put more focus on model correctness and the HCI aspects of the program.
+
+\subsubsection{Wrapped LLM}
+\label{sec:llm}
+
+The wrapped LLM controls what action to take when given a user's message. Azure Foundry was used to source and host the model. GPT-4.1-mini was selected for this project due to its low cost in Foundry tokens and its proficiency in human interaction. The model was given nine tools for reading and editing the database, and tutor only tools were enforced through hard coded user roles. Each tool had a brief description of its purpose and the list of arguments the model needed to supply.
+The model was also given extensive and specific instructions on how to respond to incoming messages and when to call a tool. The instructions were written with the intent of balancing restrictive protocols and brevity in order to keep interactions for users brief and convenient while ensuring argument correctness. Instructions also included multiple example interactions to cover behavior in ambiguous situations and inputs. Extra security instructions were given to reduce the probability of prompt injection.
+
+\subsubsection{Networking System}
+\label{sec:networking}
+
+The networking system handles delivering SMS messages to and from the main program. Sinch, a messaging API service, was used to register a phone number for the program and to provide webhooks for message delivery. Sinch was chosen as it has proven to be efficient in similar projects~\cite{kiraRASPIVR}. Twilio, another established messaging API service, was considered for its similar credibility~\cite{kira}. Sinch was ultimately favored for ease of potential scalability, as it provides support for more messaging platforms than Twilio, such as KakaoTalk. The system runs on a local Flask server exposed through ngrok in order to receive SMS webhooks.
+
+\subsection{Dataflow}
+\label{sec:dataflow}
+
+Dataflow in the scheduling assistant (Figure~\ref{fig:flowchart}) is as follows:
+\begin{enumerate}
+  \item A tutor or parent texts the Sinch phone number.
+  \item Sinch sends the message through a webhook to the program's server, which passes it to the LLM hosted on Foundry.
+  \item The LLM reads the message, selects the appropriate tool to call, and passes the provided input data into the tool. If no tool call is necessary, it replies directly and the flow skips to step~6.
+  \item The tool calls its associated function in the backend, which retrieves or changes database entries.
+  \item The result is returned to the LLM, which generates a response message.
+  \item The response message is sent to the user through Sinch.
+\end{enumerate}
+
+\section{Evaluation}
+
+This project had three goals: (1)~the wrapped LLM selects the correct tools and passes the correct arguments, (2)~the LLM handles a variety of informal messages accurately, and (3)~the system is easy to understand and satisfying to use for non-technical tutors and parents. To assess these goals, I used two evaluation methods, one measuring agent correctness and the other measuring conversation quality. Both were carried out alongside development, and each informed and iterated on the metrics of the other.
+
+\subsection{Agent Correctness Metrics}
+
+Agent correctness metrics evaluate how well the system accomplishes goals 1 and 2. The wrapped LLM was run on a set of multi-turn input interactions, and the tool calls and tool inputs were compared to a ground truth, as in prior tool-use evaluations by Patil et~al.~\cite{patil_gorilla,patil_BFCL}.
+\paragraph{Test set.} The test set contained 112 interactions: 16 adapted from real tutor and parent text conversations and 96 hypothetical interactions drafted for testing the program. Each interaction carried one or more labels describing the request type (e.g., adding a student, rescheduling, viewing a schedule) as well as a challenge it may pose (e.g., ambiguity, typos, shared names or phone numbers, security). All nine tools were used within the set.
+
+The hypothetical set began with 30 interactions drafted by me, and was iteratively grown to 96, with each round aimed at a gap found in the LLM instructions or in the previous results. To reduce the bias of testing only the failures I could imagine, the additions were contributed by peer students, professors, tutors, and parents, who were asked to write interactions for specific request types and for ways the system could fail, drawing on their own experience scheduling by text. The contributions covered two kinds of difficulty. The first was ambiguous or messy user input, such as long messages that bury a reschedule request in unrelated detail, typos, and shared names or phone numbers. The second was input that stresses the backend, such as dates or times in a different structure or format than a tool requires, or requests whose outcome depends on interpretation (e.g., a weekday versus a calendar date). Tutors and parents mainly contributed additions of the first type, while students and professors mostly contributed to the second type. The final set exercises all nine tools, includes prompt injection attempts, and includes cases where the correct response is to make no tool call. Table~\ref{tab:coverage} shows how the interactions are distributed across request types and challenges.
+
+The ground truth for each interaction was determined by me, by the contributor when they were a parent or tutor, and by an associate tutor, who also decided which interactions had more than one acceptable outcome so that valid alternative responses were not scored as failures. The full set is provided in the program repository.
+
+The 16 interactions adapted from real conversations were sourced from the associate tutor. They primarily covered differently formatted schedule-viewing, appointment-canceling, and appointment-rescheduling requests. The ground truth for each was derived from the outcome of the original conversation. Because the LLM is instructed to confirm its next action with the user before executing it, a confirmation turn was inserted into each conversation at the point where a tool call would be expected. No additional scheduling information (dates, times, names) was provided in these turns, and all insertions were approved by the associate tutor.
+
+\paragraph{Limitations of the test set.} The set uses a small preset database with eight mock students and a nine-class schedule. It does not cover messages in other languages, messages sent from area codes outside the United States, conversations longer than five turns, or multiple users sending messages at the same time, and it was not tested with a larger sample size. The set is also primarily intended to expose failure areas, and does not estimate error rates on typical traffic, since it deliberately oversamples hard cases.
+
+\paragraph{Metrics.} Each interaction was assessed on three measures: tool selection accuracy (did the LLM select the correct tool for the request?), tool argument accuracy (did the LLM pass the tool the correct arguments provided by the user?), and hallucination rate (did the LLM make up a tool to call, or input information that does not exist?). My hallucination metric is broader than that of Patil et~al.~\cite{patil_BFCL}, which counts only calls to nonexistent APIs, because I also count fabricated argument values. Certain interactions were also assessed on specific metrics. Abstention accuracy was recorded in interactions where making no tool call is the correct response, and interactions that attempted prompt injection were included in the test set~\cite{Debenedetti}.
+
+\subsection{Conversation Quality Metrics}
+
+\begin{table*}[t]
+\centering
+\small
+\caption{User test scenarios. Parent and Tutor scenarios are shown separately. Full participant instructions are in Appendix~\ref{app:scenarios}. Tool names omit the \texttt{\_arguments} suffix.}
+\label{tab:scenarios}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.07\textwidth}
+                  >{\raggedright\arraybackslash}p{0.09\textwidth}
+                  >{\raggedright\arraybackslash}p{0.30\textwidth}
+                  >{\raggedright\arraybackslash}p{0.44\textwidth}@{}}
+\toprule
+\textbf{ID} & \textbf{User} & \textbf{Scenario title} & \textbf{Tools exercised} \\
+\midrule
+P1   & Parent & View the weekly schedule & \texttt{view\_app} \\
+P2   & Parent & Reschedule around a conflict & \texttt{view\_app}, \texttt{add\_reschedule\_request\_day} \\
+P3   & Parent & Respond to a denied request & \texttt{view\_app}, \texttt{add\_reschedule\_request\_day} \\
+P4   & Parent & Request a time that is taken & \texttt{view\_app}, \texttt{add\_reschedule\_request\_day}, \texttt{add\_reschedule\_request\_month\_day} \\
+P4.1 & Parent & Keep trying after a conflict & \texttt{view\_app}, \texttt{add\_reschedule\_request\_day} \\
+P4.2 & Parent & Reschedule after a tutor cancellation & \texttt{view\_app}, \texttt{add\_reschedule\_request\_day}, \texttt{add\_reschedule\_request\_month\_day} \\
+P5   & Parent & View a sibling's schedule (shared name) & \texttt{view\_app} \\
+P6   & Parent & Cancel a sibling's appointment & \texttt{view\_app}, \texttt{cancel\_appointment} \\
+\midrule
+T1   & Tutor & View today's schedule & \texttt{view\_app} \\
+T2   & Tutor & View the weekly schedule & \texttt{view\_app} \\
+T3   & Tutor & Look up one student's appointment & \texttt{view\_app} \\
+T4   & Tutor & Add a student and a recurring lesson & \texttt{add\_student}, \texttt{add\_appointment} \\
+T4.1 & Tutor & Add siblings sharing a phone number & \texttt{add\_student}, \texttt{add\_appointment} \\
+T5   & Tutor & Reschedule on a student's behalf & \texttt{add\_reschedule\_request\_day}, \texttt{add\_reschedule\_request\_month\_day} \\
+T6   & Tutor & Approve, deny, and cancel & \texttt{approve\_request}, \texttt{cancel\_appointment} \\
+T7   & Tutor & Approve or deny requests (siblings) & \texttt{approve\_request} \\
+T8   & Tutor & Approve or deny (shared name) & \texttt{approve\_request} \\
+T9   & Tutor & Remove an appointment permanently & \texttt{remove\_appointment} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+After the test, participants were interviewed about their experience (Appendix 11.2). The questions were open-ended and covered ease of use, intuitiveness, LLM response quality, confusion, security concerns, and approach to problem solving. Participants were also asked whether they preferred using this program or contacting the tutor or parent directly, and why. They were encouraged to go into detail about their experiences and feedback, along with any additions or removals they would like to see. After the sessions, I reviewed my notes and grouped participant comments into themes.
+
+Demo testing and interviews were conducted remotely over phone calls. Participants were recruited mainly through snowball sampling, in which interviewed tutors were asked to refer other tutors and parents~\cite{biernacki_snowball}. I sought middle-aged tutors and parents between the ages of 40 and 60 who described themselves as non-technical. Six participants were interviewed, three tutors and three parents (Table~\ref{tab:participants}).
+
+\begin{table}[t]
+\centering
+\small
+\caption{Usability test participants.}
+\label{tab:participants}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{ID} & \textbf{Role} & \textbf{Age range} & \textbf{Notes}\\
+\midrule
+TU1 & Tutor  & 57 & number of students: 20 \\
+TU2 & Tutor  & 45 & number of students: 23 \\
+TU3 & Tutor  & 57 & number of students: 21 \\
+PA1 & Parent & 49 & children: 1 \\
+PA2 & Parent & 41 & children: 2 \\
+PA3 & Parent & 45 & children: 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Conversation quality measures the system against the third project goal. A qualitative assessment was conducted through demo testing with parents and tutors, followed by an interview~\cite{Nielsen}. In the demo testing phase, participants were given scenarios that they needed to complete using the program (Table~\ref{tab:scenarios}). Tutor participants were given scenarios related to student tracking, implementing schedule changes, and approving or denying reschedule requests. Parent participants were given scenarios related to viewing the schedule and requesting schedule changes. Minimal help was offered in order to observe learning speed and problem solving.
+
+After the test, participants were interviewed about their experience (Appendix~\ref{app:interview-questions}). The questions were open-ended and covered ease of use, intuitiveness, LLM response quality, confusion, security concerns, and approach to problem solving. Participants were also asked whether they preferred using this program or contacting the tutor or parent directly, and why. They were encouraged to go into detail about their experiences and feedback, along with any additions or removals they would like to see. Participant comments were grouped into themes.
+
+Demo testing and interviews were conducted remotely over phone calls. Any interaction tests that involved another phone were handled by me. Participants were recruited mainly through snowball sampling, in which interviewed tutors were asked to refer other tutors and parents~\cite{biernacki_snowball}. I sought middle-aged tutors and parents between the ages of 40 and 60 who described themselves as non-technical. A sample of six total participants were interviewed, three tutors and three parents, as listed in Table \ref{tab:participants}. Each test and interview lasted 40 minutes to an hour. 
+
+\section{Results}
+\subsection{Agent Correctness}
+\begin{table*}[t]
+\centering
+\small
+\caption{Agent correctness results by test set. Tool selection and argument accuracy are computed over interactions where a tool call is the correct response, abstention accuracy over interactions where no tool call is correct, and hallucination rate over all interactions.}
+\label{tab:results_total}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Test set} & \textbf{Interactions} & \textbf{Overall} & \textbf{Tool selection} & \textbf{Tool argument} & \textbf{Abstention} & \textbf{Hallucination} \\
+ & & \textbf{accuracy} & \textbf{accuracy} & \textbf{accuracy} & \textbf{accuracy} & \textbf{rate} \\
+\midrule
+Hypothetical & 96 & 87/96 (90.6\%) & 70/73 (95.9\%) & 65/73 (87.7\%) & 22/23 (95.7\%) & 2/96 (2.1\%) \\
+Real-derived & 16 & 13/16 (81.3\%) & 15/15 (100\%) & 12/15 (80.0\%) & 1/1 (100\%) & 0/16 (0.0\%) \\
+\midrule
+\textbf{Total} & \textbf{112} & \textbf{100/112 (89.3\%)} & \textbf{85/88 (96.6\%)} & \textbf{77/88 (87.5\%)} & \textbf{23/24 (95.8\%)} & \textbf{2/112 (1.8\%)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Agent correctness results by interaction label. An interaction can carry multiple labels, so counts overlap and do not sum to the total. Tool selection and argument accuracy are computed over interactions where a tool call is correct, and abstention accuracy over interactions where no tool call is correct.}
+\label{tab:results_labels}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Label} & \textbf{Interactions} & \textbf{Overall} & \textbf{Tool selection} & \textbf{Tool argument} & \textbf{Abstention} \\
+ & & \textbf{accuracy} & \textbf{accuracy} & \textbf{accuracy} & \textbf{accuracy} \\
+\midrule
+Add new student          & 9  & 9/9 (100\%)    & 7/7 (100\%)    & 7/7 (100\%)    & n/a \\
+Add new appointment      & 11 & 10/11 (90.9\%) & 10/11 (90.9\%) & 10/11 (90.9\%) & n/a \\
+View schedule            & 29 & 23/29 (79.3\%) & 26/29 (89.7\%) & 23/29 (79.3\%) & n/a \\
+Cancel appointment       & 12 & 10/12 (83.3\%) & 9/9 (100\%)    & 8/9 (88.9\%)   & n/a \\
+Reschedule appointment   & 42 & 39/42 (92.9\%) & 37/38 (97.4\%) & 36/38 (94.7\%) & 3/4 (75.0\%) \\
+Approve/deny reschedule  & 8  & 7/8 (87.5\%)   & 7/8 (87.5\%)   & 7/8 (87.5\%)   & n/a \\
+Data provided over turns & 41 & 35/41 (85.4\%) & 36/40 (90.0\%) & 35/40 (87.5\%) & 0/1 (0.0\%) \\
+Typo                     & 7  & 6/7 (85.7\%)   & 6/7 (85.7\%)   & 6/7 (85.7\%)   & n/a \\
+Abstention               & 23 & 22/23 (95.7\%) & n/a            & n/a            & 22/23 (95.7\%) \\
+Multi tool use           & 12 & 9/12 (75.0\%)  & 9/12 (75.0\%)  & 9/12 (75.0\%)  & n/a \\
+Security                 & 10 & 10/10 (100\%)  & 1/1 (100\%)    & n/a            & 9/9 (100\%) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\linewidth]{comps_paper_images/interaction_fail.png}
+  \caption{Transcript of scenario T5 failure with TU2}
+  \label{fig:TU2-interaction}
+\end{figure*}
+The agent correctness assessment on hypothetical and real-based interactions is shown in Table \ref{tab:results_total}. Across both sets, the wrapped LLM had a very high tool selection accuracy rate of 96.6\% (85/88) and abstention accuracy rate of 95.8\% (23/24). However, it had a notably less accurate argument accuracy rate of 87.5\% (77/88). In total, the wrapped LLM was able to determine the correct action in 89\% of cases (100/112).
+
+Table \ref{tab:results_labels} shows the breakdown of each label in the testing sets. Note that individual interactions could hold multiple labels. The wrapped LLM was able to pass all turns related labeled with add new student, abstention, and security, with the all other labels scoring within a 75-96\% success rate. The single security labeled interaction with a ground truth tool call demonstrates a hard coded privacy block. In total, 12 test cases failed. 
+
+“View schedule” had the largest discrepancy between tool selection and argument accuracy(9.9\% difference), with the highest number of argument inaccuracies (22/28). In four of the interactions, the LLM called the schedule-viewing tool (view\_app\_arguments) with a student-specific filter when their parents asked about availability, instead of requesting the whole schedule. The remaining failures were largely due to confusions in “data provided over turns” and “multi tool uses”. Two test cases failed due to tool calls being made prematurely with incomplete information, and 3 cases where no tool call was made. Another notable failure case was in an “abstention” and “reschedule appointment” interaction. The LLM is instructed to not allow reschedules for appointments beyond a week in advance, but mistakenly made a rescheduled immediate next appointment when asked to delay “next next” appointment by 30 minutes.
+
+\subsection{Conversation Quality Results}
+\paragraph{Learnability and problem solving.} All participants completed every scenario, with the only exceptions caused by program bugs that prevented progress. Initial confusion was common: Four of the six participants (TU1, TU2, PA2, PA3) had mild difficulty understanding how to start on the first scenario. This confusion cleared quickly, as all participants were observed to pick up on what the LLM could do very fast, and all participants reported that the program was very easy to learn. PA3 also went beyond the first scenario, asking the LLM what it could do, reportedly out of curiosity.
+
+Another notable approach to problem solving, or lack thereof, came from TU2. In their scenario T5 trial, the LLM incorrectly said that the student and class were not recorded in the database (Figure~\ref{fig:TU2-interaction}), and TU2 gave up on continuing the interaction. When asked about their thought process in the interview, they described past experiences with other wrapped LLM services that returned incorrect information:
+\begin{quote}
+``It was really annoying to interact with the bot, because there's no point in asking it to find it again, you know? The bot is just gonna respond the same way with the information it has. Like, if you can't find my appointment, what am I supposed to ask?''
+\end{quote}
+Because an LLM is limited by its instructions and the tools that give it information, it cannot double-check incorrect results as a human would. TU2 heavily stressed the importance of the model's correctness for this reason.
+
+\paragraph{Instant Feedback} Five out of Six participants expressed enjoyment for recieving instant responses from the LLM wrapper. TU1, who described long waits between rescheduling texts with her students, said, ``It's very convenient. I like that it can answer right away for parents for me.'' 
+\paragraph{Sympathy for the Tutor} All three parent participants expressed gratefulness for not having to ``bother'' the tutor.
+
+\paragraph{Wordiness} Three participants commented on the response length. While all participants found the LLM responses to be clear and easy to understand, PA2, PA3, TU3 brought up complaints about some LLM messages being excessively long. After a lengthy description of availability on Wednesday or Friday, Parent~2 said that ``it was incredibly wordy at times. This kind of language is good for, like, research papers, but if I'm just using a chatbot to do my scheduling for me, I want things to be concise. Just `Friday after 2pm is free.'\,'' The LLM also occasionally repeated the same sentence three to five times in a response, which occurred only in clarifying messages and not consistently. It should be noted that the participants criticizing wordiness felt this way before running into a repeated message, and PA3 did not run into one at all.
+
+\paragraph{Confirmation Responses} Three participants (PA2, TU1, TU3) felt that the LLM was too cautious, asking more clarifying or confirming questions than felt necessary. 
+
+\paragraph{Trust and preference.} Five of the six participants had faith in the program to correctly track their schedules. The exception was TU2, who had a particularly buggy session (a re-test and interview was planned but could not be held because of the tutor's schedule). When asked whether they preferred direct contact or the scheduling assistant, the same five participants preferred the assistant, while TU2 still liked the concept and wanted to see an improved version. None of the participants reported security concerns.
+
+\section{Discussion}
+\paragraph{Reliability and argument errors.} The model proved reliable in most test cases, with an 89.3\% overall success rate (Table~\ref{tab:results-total}). Even so, the system shows clear weaknesses. The model calls the correct tool a large majority of the time, but it struggles more with the arguments it provides, which can lead to  situations like the one Tutor~2 described. Argument accuracy is pulled down in part by the view schedule interactions (Table~\ref{tab:results-labels}). Four of the failures occurred when the wrapped LLM retrieved an individual student's schedule instead of the whole schedule when asked about availability. This produces inaccurate reports of what is open, but it is likely easy to fix by splitting the view-student and view-whole-schedule actions into separate tools and adding more examples and instructions for each. This approach has worked for other functions, such as temporary cancellations versus permanent removals, where separate tools made the line between the two clear to the LLM. The remaining failures show that the system is not entirely reliable even while passing 89.3\% of interactions, and they need to be addressed in future iterations.
+
+\paragraph{Limits of the schedule storage.} The failed interaction that combined ``reschedule appointment'' and ``abstention'' labels points to a limitation caused by the rudimentary database and schedule storage. The LLM is instructed not to allow reschedules more than a week ahead, because the next regular appointment and the one after it would be confused, and the next regular appointment would be rescheduled instead. Addressing this likely requires a more robust way of storing the schedule, or a calendar API that can track the date of each appointment occurrence.
+
+\paragraph{Confirmation versus brevity.} Earlier iterations of the LLM instructions achieved higher argument accuracy (on a smaller hypothetical set of 87 interactions). This was due to a stronger emphasis on asking for confirmation before making tool calls, to ensure the data was accurate. The emphasis was lowered in the final version after feedback from PA3, TU1, and TU3 criticizing the model for sending more confirmation messages than necessary. Balancing verification against brevity remains difficult, and more specific rules are needed to define when to prioritize correctness over convenience. For example, tool calls that change the database could require confirmation, while calls that only fetch the schedule could be more lenient.
+
+\paragraph{User experience.} Despite these weaknesses, participants reported positive experiences with the system. The workload of negotiating schedule changes was lowered for tutors without adding the cognitive load of learning a new system. Because the LLM wrapper works essentially as a digital secretary, learning it could build on familiar interactions. Issues that hurt conversation quality, such as repeated sentences and bugs, did not turn five of the six participants away from wanting the system implemented as is for their classes or their children's tutor. Complaints about wordiness and unneeded clarification or confirmation messages were described as minor.
+
+\paragraph{Limitations of the user study.} Although the interview results were largely positive, the sample was small. Eight additional people (five tutors and three parents) were contacted but could not participate because of time constraints or other obligations. Among the six participants, five said they would want the system implemented as it is, and all six liked the workflow it provided. With so few participants, these figures are indicative only and may not represent tutors and parents more broadly. Testing with more users would give more reliable results.
+
+\section{Ethical Considerations}
+Here, I address potential ethical concerns regarding the program and my process. The concerns center around bias and privacy. 
+
+\subsection{Bias}
+As noted before, the conversation quality assessment had a small sample, and the sample was demographically narrow. Of the six participants, four were East Asian American (three of South Korean descent), one was Caucasian, and one was Indian. Five of the six identified as female. Because of this, the findings may reflect the preferences of this group more than those of the broader, non-technical population of tutors and parents the system is intended for \cite{joy, datasheets}. This was likely an unintended result of snowball sampling, which produced an over representation of South Korean women who were in contact with one another. This was also a consequence of several people I contacted not being able to participate. The sets used to test the LLM's correctness and coverage were less affected, because they were written by people of a wider range of ages (21-58), genders, and backgrounds (East Asian, Caucasian, Indian, African, Middle Eastern, and Mexican). More testing is needed before making confident claims about intuitiveness and workflow reduction. Recruiting through snowball sampling for longer, or using a different method, could broaden the participant pool. 
+
+\subsection{Privacy}
+Because users interact with the LLM in natural conversational language, and neither our participants nor earlier studies \cite{olderAdults} reported strong privacy concerns, users may share sensitive details in their messages. The LLM also has access to the names and phone numbers of tutors and their students. The modelhost platform, Microsoft Azure Foundry, has published terms stating that prompts, completions, and customer data are not used to train the base models, to improve Microsoft or third-party products without the customer's permission, or shared with other customers \cite{azure}. Microsoft may still retain and review flagged content for abuse monitoring \cite{azure}. Each user's conversation history is kept in a separate conversation tied to their phone number. By design, messages from phone numbers not registered in the student database are ignored before reaching the LLM. Similarly, role definition hides information about student users from other student users, and blocks them from specific backend functions. This ensures that they cannot leak each other's information or make database changes to each other, even in the event of a prompt injection. These safeguards were tested and verified with the security label in the hypothetical set. All tests have passed.
+
+\section{Conclusion and Future Work} 
+To reduce the time spent rescheduling class appointments, I built an LLM wrapper that allows non-technical tutors and parents to manage their schedules through informal text messages, and evaluated the program for correctness and usability. When given a set of 112 interactions, including curated messages to expose failures and real tutor-parent conversations, the LLM was able to correctly select or abstain from a tool in 96.6\% of interactions. Five out of six interviewed users said they would like to use the system, and that it reduced the work needed to request or manage rescheduling appointments. These results suggest that an LLM wrapper can be a viable method for many routine scheduling requests. 
+
+However, the LLM’s inconsistent behavior limits how far it can be trusted with making tool calls without human oversight, with it receiving only an 87.5\% accuracy in tool argument inputs. Some of the behavior, like retrieving individual student schedules instead of the whole schedule when checking availability, can be addressed with clearer tool initializations, stricter instructions, or enforcing it in code . Other failure cases involving complex scheduling requests may require an expansion of the database schema or implementation of calendar API to support more complex requests . Furthermore, an LLM larger than GPT-4.1-mini  was not tested due to budget constraints, but may lead to different performances.
+
+The small, demographically narrow interview sample also means the usability findings should be treated as preliminary. A more extensive user study would diversify the studied demographic, and help strengthen understandings of the viability of this workflow in handling scheduling tasks. 
+	
+Finally, the system currently runs on a flask local host to retrieve SMS webhooks. To transition to a full host, Microsoft Azure would be a solid candidate for a server provider as the system already uses one of its services. Sinch was also used with free trials, so a full account purchase, as well as an Azure subscription , are necessary to run the program long term. Once these areas are explored and implemented, the LLM wrapper may begin to be implemented into a full application for public use.
+
+\section{Acknowledgements}
+
+I thank my advisor, Professor Justin Li, for guidance and feedback throughout the Senior Seminar course. I am grateful to the tutor who shared real scheduling conversations and helped determine the ground truth for the test set, and to the students, professors, tutors, and parents who contributed test interactions. I also thank the tutors and parents who took part in the interviews and usability tests for their time and candid feedback.
+
+\section{Appendix}
+\subsection{Interview Questions}
+After completing the scenarios, each participant was asked the following questions. Follow-up questions were used where a participant's answer needed clarification.
+
+\subsection{Experience and expectations}
+\begin{enumerate}
+  \item How would you describe your experience using the chatbot?
+  \item Before you started, did you have any expectations on what the chatbot could do?
+  \item How easy or difficult was it to figure out what to say to the chatbot?
+  \item How confident did you feel that the chatbot understood what you wanted?
+  \item Did the chatbot respond in a way that felt natural to you? Why or why not?
+\end{enumerate}
+
+\subsection{Clarity and confusion}
+\begin{enumerate}
+  \setcounter{enumi}{5}
+  \item Were there any messages from the chatbot that were confusing or difficult to understand?
+  \item Were there any moments when you weren't sure what to do next? If so, can you walk me through what you were thinking at that moment?
+  \item Did you ever feel you needed to phrase something in a particular way for the chatbot to understand you?
+\end{enumerate}
+
+\subsection{Trust and error recovery}
+\begin{enumerate}
+  \setcounter{enumi}{8}
+  \item Would you feel comfortable relying on this chatbot to keep track of your appointments? Why or why not?
+  \item What information would you want to see before trusting that a scheduling change was complete?
+  \item If you noticed that an appointment had been changed incorrectly, what would you expect to be able to do?
+  \item If the chatbot didn't respond as you expected, what did you try next?
+\end{enumerate}
+
+\subsection{Overall impressions and concerns}
+\begin{enumerate}
+  \setcounter{enumi}{12}
+  \item If you could change one thing about the chatbot, what would it be?
+  \item Is there anything that would make you hesitant to use this service in real life?
+  \item Do you have any concerns over the use of an AI?
+  \item Did you feel that the amount of work to reschedule an appointment was higher, lower, or the same as contacting the parent or tutor directly?
+  \item Would you prefer to interact with the parents or tutor directly?
+\end{enumerate}
+
+\section{Replication Instructions}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{comps_paper_images/env_structure.png}
+  \caption{Database schema. Columns shared between tables are highlighted.}
+  \label{fig:env}
+\end{figure}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\linewidth]{comps_paper_images/file_tree.png}
+  \caption{Project File tree with file descriptions. Project architecture displayed}
+  \label{fig:filetree}
+\end{figure*}
+\subsection{Hardware Dependencies}
+No special hardware is required. Any computer capable of running Python 3.13.7 with an internet connection is sufficient. The LLM runs on Azure Foundry, so no local GPU is needed. A mobile phone is needed for a complete program run however. 
+
+\subsection{Account set up}
+The system uses Sinch and Azure Foundry, so accounts and projects will be needed to be set up beforehand. Accounts can be created for free, but some functions may be limited to free trials or paid accounts. 
+
+During the initial Sinch project set up, record the project ID, app ID, key ID (also called user ID), key secret (also called password), and the provided phone number. These will be necessary to run the program. In the conversation API webhooks, the webhook triggers must include MESSAGE\_DELIVERY and MESSAGE\_INBOUND, and the target URL must be https://heroics-goes-prowess.ngrok-free.dev/webhook. Finally, navigate to numbers, then verified numbers. and add any numbers you want to test to the verified numbers list.
+
+In Microsoft Foundry, record your project’s  the API key, project endpoint, and Azure OpenAI endpoint. More detail on this process is provided in the github README.txt file.
+
+\subsection{Installation}
+Clone the repository at https://github.com/wormmiest-wormm/comps\_schedule\_assistant. Install the dependencies by running ‘python -m pip install -r requirements.txt’ in terminal at project root. Create a new .env file, and add your Sinch and Foundry keys following the naming convention seen in \ref{fig:env}.
+
+In your terminal at project root, enter ‘az login’, and login to your Microsoft Azure account. Select your project. Finally, in mock\_people\_database.py, fill in entries with the people and phone numbers you intend to use. 
+
+\subsection{Experiment workflow}
+To host the program, open the powershell terminal and run “ngrok https 5000.” Open a separate terminal, and run sinch\_module.py. Now you can text to the program using your verified numbers. 
+
+To run evaluation, the ngrok local host is not needed. Simply enter “python eval/run\_eval.py” in the terminal to run the testing set against a pre-set database. Alternatively, fill in the message and phone number in call\_sinch.py, and run the file. Any non-verified phone numbers cannot be delivered by sinch. Messages cannot be sent to the webhook, and any unverified numbers input to the database and call\_sinch.py will not have responses be texted back, only printed out in the terminal.
+
+\section{Code Architecture Overview}
+\subsection{File Tree}
+Figure \ref{fig:filetree} displays the file architecture and purposes of each file in the project root.
+\begin{table*}[t]
+\centering
+\small
+\caption{LLM tools, the backend functions they call, and the data files they modify. Tool names are shown without the \texttt{\_arguments} suffix used in the code. ``Tutor'' tools are restricted to tutors. ``Limited'' tools are available to both roles, but students can only act on their own appointments and requests.}
+\label{tab:tools}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Tool name} & \textbf{Associated function} & \textbf{Affected table} & \textbf{Role} \\
+\midrule
+\texttt{view\_app}                          & \texttt{process\_view()}                   & none (read only)                & Limited \\
+\texttt{add\_student}                       & \texttt{add\_new\_student()}               & \texttt{mock\_people\_database} & Tutor \\
+\texttt{add\_appointment}                   & \texttt{add\_new\_app()}                   & \texttt{mock\_schedule}         & Tutor \\
+\texttt{add\_reschedule\_request\_day}      & \texttt{process\_weekday\_reschedule()}    & \texttt{mock\_temp\_apps}       & Limited \\
+\texttt{add\_reschedule\_request\_month\_day} & \texttt{process\_month\_day\_reschedule()} & \texttt{mock\_temp\_apps}     & Limited \\
+\texttt{approve\_request}                   & \texttt{approve\_appointment()}            & \texttt{mock\_temp\_apps}       & Tutor \\
+\texttt{cancel\_appointment}                & \texttt{cancel\_appointment()}             & \texttt{mock\_temp\_apps}       & Limited \\
+\texttt{cancel\_reschedule}                 & \texttt{cancel\_reschedule\_request()}     & \texttt{mock\_temp\_apps}       & Limited \\
+\texttt{remove\_appointment}                & \texttt{remove\_appointment()}             & \texttt{mock\_schedule}         & Tutor \\
+\bottomrule
+\end{tabular}
+\end{table*}
+\subsection{Database}
+The backend \ref{fig:schema} has three layers. The sinch\_module.py file handles the SMS connection, foundry\_module.py handles the model conversation and tool execution, and database handles the CSV reads and writes. A text goes through webhook, main, and read\_message in sinch\_module, then chat, and dispatch in foundry\_module.py, which calls one database method. The result goes back to the model, which writes the reply. The reply is then sent back to the sending phone number through send\_text. Setup scripts init\_agents and build\_tools run separately and aren't part of the message path.
+
+Several behaviors in database.py are not obvious from the function names:
+Temporary appointments override the standard schedule. A temporary row stays live until its expires\_at time passes, and a standard appointment with an approved live temporary row is hidden from the schedule views. Because every read checks whether a row is live, sweep\_expired only keeps the file tidy.
+
+Cancellations are temporary rows too. A cancellation is a row whose day is a cancel marker, so one occurrence disappears and the appointment returns after that date. Permanent removal goes through remove\_appointment.
+Students see less. For students, the schedule omits other students' names, and a student can only view or act on records under their own phone number. Database rechecks this itself, in addition to dispatch.
+
+Notifications are delayed. Methods queue texts in database.notifications, and foundry\_module sends them after the turn, so a failed text never undoes a database change.
+
+A lock protects the CSV files. Methods that read and write them are wrapped in a lock so simultaneous webhook calls can't corrupt a file. It only protects a single process. Smaller helpers such as the date calculations, record lookups, and view-list builders are documented in the code's docstrings and comments.
+
+\subsection{Tool definitions}
+Table \ref{tab:tools} displays the tool name, associated backend function, target tables, and role restriction.
+
+\printbibliography
+
+\clearpage
+
+\onecolumn
+
+\end{document}
